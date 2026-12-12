@@ -303,7 +303,7 @@ static void cross_screen(int cx, int cy, const char *msg) {
 // counts over span pixels -> counts per 16 pixels, rounded
 static int touch_scale(int d, int span) { return (d * 16 + (d < 0 ? -span : span) / 2) / span; }
 static int iabs(int v) { return v < 0 ? -v : v; }
-void ui_touch_cal_exec(void) {
+static void touch_cal_run(void) {
 	const int L = TOUCH_INSET, R = LCD_WIDTH - TOUCH_INSET, T = TOUCH_INSET, B = LCD_HEIGHT - TOUCH_INSET;
 	touch_pt a, b, c;                                       // upper left, upper right, lower right
 	const char *msg = "Touch the cross, 1 of 3";
@@ -337,6 +337,15 @@ void ui_touch_cal_exec(void) {
 		return;
 	}
 }
+// DipStick leaves turning the screen to its host since DT-1.16: landscape for the
+// crosses, then back to portrait and redraw, also when the jog cancels.
+void ui_touch_cal_exec(void) {
+	dt_ui_landscape(true);
+	touch_cal_run();
+	dt_ui_landscape(false);
+}
+// USB commands here are handled between draws, never queued behind one: nothing to wait for
+bool dt_console_waiting(void) { return false; }
 void dt_ui_mode_normal(void) {}
 // The bootloader never touches the screen and the panel keeps its picture
 // through the reset, so draw what the bootloader can't: like the stock

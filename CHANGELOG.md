@@ -10,6 +10,34 @@ own changes are in
   generated header (`libopencm3/stm32/f1/nvic.h`). The firmware is unchanged:
   the build is identical to V2-0.6.
 
+## V2-0.7
+
+Brings the port up to DipStick DT-1.16. The files in `dt/` are again exact
+copies of DipStick's.
+
+**Some keys have moved.** MENU or BACK is now always the last key, at the
+bottom right, and the main action is just left of it. Holding the push still
+goes back.
+
+- **Type an exact TARGET in Antenna Check:** tap the boxed TARGET, type the
+  frequency and press kHz or MHz. RESET puts it back to the MODE's frequency.
+- **The SWR Chart is back on the main menu**, after Tune Mode. Advanced keeps
+  the Smith and R + jX charts and Coax Test, and now sits above Settings. A
+  chart goes back to the menu it was opened from.
+- The rating is five squares in place of the stars. What earns each one is
+  unchanged.
+- A touch that never lifts no longer freezes the screen: the wait after a tap
+  gives up after 2 seconds.
+- Settings > Touch calibration says to use the stylus or a fingernail.
+- Port: the touch calibration turns the screen to landscape and back itself,
+  which DipStick now leaves to the firmware under it.
+- README: in Antenna Check, pressing the jog in picks the next MODE. It said
+  main menu.
+- Not changed: with nothing connected, BAND EDGES can show a very large number.
+- Tested in the emulator: menus, the new key positions, the typed TARGET (kHz,
+  MHz, RESET, BACK, and a frequency outside the band), touch calibration and
+  the rescue keys. **Not yet run on a real unit.**
+
 ## V2-0.6
 
 A new touch calibration, after reports that touch stayed off on some SAA-2N

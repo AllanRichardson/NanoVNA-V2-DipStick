@@ -11,6 +11,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+void dt_ui_landscape(bool on);                 // dt_ui.c: the touch calibration turns the screen with it
 
 // DipStick's settings, kept inside the V2 config_t (saved with config_save).
 // Field names match NanoVNA-D's config so DipStick's code reads unchanged.
