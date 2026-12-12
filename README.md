@@ -39,9 +39,9 @@ open: it reads 9.97 ft. The measurement screens
 
 | | |
 |---|---|
-| **Tested on** | Zeenko SAA-2N (shows HW 2_2): GD32F303 MCU, 4" 480 x 320 ST7796 screen, resistive touch, 3-way jog lever |
-| **Should work on** | Other 4" NanoVNA V2_2 boards with the ST7796 screen (if the picture is upside down, change Settings > Screen) |
-| **Not for** | 2.8" V2 units (the screen is too small for DipStick's 320 x 480 layout), the 3" SAA-2 with SMA connectors (different screen: it stays white; flash its own firmware to go back. AllanRichardson has an [experimental version for it](https://github.com/AllanRichardson/NanoVNA-V2-DipStick/releases), not tested here), V2_2 units with a 3.4" screen (also white with this build; [one owner reports](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9) that AllanRichardson's version works), NanoVNA-F V2 (DipStick has [its own builds](https://github.com/HamRadioDude/NanoVNA-DipStick/releases) for it), NanoVNA V2 Plus4 / Plus4 Pro (different board), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
+| **Tested on** | Zeenko SAA-2N (shows HW 2_2): GD32F303 MCU, 4" 480 x 320 ST7796 screen, resistive touch, 3-way jog lever; Zeenko SAA-2 (3" 320×240 ILI9341) |
+| **Should work on** | Other 4" NanoVNA V2_2 boards with the ST7796 screen, and other 3" V2_2 boards with the ILI9341 320×240 screen (if the picture is upside down, change Settings > Screen) |
+| **Not for** | 2.8" V2 units (the screen is too small for DipStick's 320 x 480 layout), V2_2 units with a 3.4" screen (also white with this build; [one owner reports](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9) that AllanRichardson's version works), NanoVNA-F V2 (DipStick has [its own builds](https://github.com/HamRadioDude/NanoVNA-DipStick/releases) for it), NanoVNA V2 Plus4 / Plus4 Pro (different board), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
 
 ## What you get
 
@@ -85,7 +85,8 @@ unchanged too. See [doc/PORTING.md](doc/PORTING.md) for exactly what changed.
 Full steps, including how to get back to the factory firmware:
 **[doc/INSTALL.md](doc/INSTALL.md)**. In short:
 
-1. Download `saa2n-dipstick-V2-x.y.bin` from the [Releases](../../releases) page.
+1. Download `saa2n-dipstick-V2-x.y.bin` (SAA-2N, 4″) or `saa2-dipstick-V2-x.y.bin`
+   (SAA-2, 3″) from the [Releases](../../releases) page.
 2. Put the unit in its bootloader. From Zeenko's firmware: CONFIG > SETTINGS >
    BOOTLOAD > RESET AND ENTER BOOT. From this firmware: Settings > Firmware
    update, pressed twice.
@@ -131,11 +132,13 @@ direction.
 ```
 git clone --recurse-submodules https://github.com/ukbodypilot/NanoVNA-V2-DipStick.git
 cd NanoVNA-V2-DipStick
-./build-saa2n.sh          # binary.bin: DipStick for the SAA-2N
+./build-saa2n.sh          # binary.bin: DipStick for the SAA-2N (4" ST7796)
+./build-saa2.sh           # binary.bin: DipStick for the SAA-2  (3" ILI9341)
 ./build-saa2n.sh stock    # the stock V2 interface, same board settings
+./build-saa2.sh stock     # stock V2 UI for the SAA-2
 ```
 
-Needs `arm-none-eabi-gcc` (tested with 16.2) and Python 3. More, including
+Needs `arm-none-eabi-gcc` (tested with 13.3 and 16.2) and Python 3. More, including
 the PC emulator that renders every screen from the real firmware image:
 **[doc/BUILDING.md](doc/BUILDING.md)**.
 
