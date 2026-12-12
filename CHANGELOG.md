@@ -4,12 +4,6 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
-## Unreleased
-
-- `build-saa2n.sh` works from a fresh clone. It failed before on a missing
-  generated header (`libopencm3/stm32/f1/nvic.h`). The firmware is unchanged:
-  the build is identical to V2-0.6.
-
 ## V2-0.7
 
 Brings the port up to DipStick DT-1.16. The files in `dt/` are again exact
@@ -36,7 +30,9 @@ goes back.
 - Not changed: with nothing connected, BAND EDGES can show a very large number.
 - Tested in the emulator: menus, the new key positions, the typed TARGET (kHz,
   MHz, RESET, BACK, and a frequency outside the band), touch calibration and
-  the rescue keys. **Not yet run on a real unit.**
+  the rescue keys. Then run on a real 4" SAA-2N, where everything worked.
+- `build-saa2n.sh` works from a fresh clone. It failed before on a missing
+  generated header (`libopencm3/stm32/f1/nvic.h`).
 
 ## V2-0.6
 
