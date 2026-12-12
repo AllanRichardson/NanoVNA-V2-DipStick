@@ -151,8 +151,12 @@ void chThdSleepMilliseconds(int ms);
 //------------------------------------------------------------------------------
 // Screen (portrait rendering into spi_buffer, sent with lcd_bulk)
 //------------------------------------------------------------------------------
+#ifndef LCD_WIDTH
 #define LCD_WIDTH  480               // landscape, as the touch panel reports
+#endif
+#ifndef LCD_HEIGHT
 #define LCD_HEIGHT 320
+#endif
 #define SPI_BUFFER_SIZE 2048         // pixels: the V2's two 1024-pixel DMA buffers as one
 extern uint16_t ili9341_spi_buffers[SPI_BUFFER_SIZE];   // V2 globals are not name-mangled
 #define spi_buffer ili9341_spi_buffers
