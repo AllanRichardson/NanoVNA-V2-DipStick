@@ -71,6 +71,12 @@ who flashed V2-0.7 with NanoVNA-QT v1.2 on Windows 11
 3. In NanoVNA-QT pick exactly that port, then Device > Update firmware, and
    choose the `.bin` file you downloaded.
 
+Another program that works is
+[NanoVNA-App](https://nanovna.com/?page_id=141) by OneOfEleven: martinrath77
+flashed an SAA-2N with it in about two minutes
+([issue #9](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9)). We
+haven't tried it ourselves, so we have no steps for it here.
+
 ### While it flashes
 
 **Don't switch the unit off while it flashes.** If only the USB connection
