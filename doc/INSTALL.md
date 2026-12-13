@@ -11,8 +11,8 @@
   the same way as below to go back.
 - **You need:** a USB cable, Python 3 with `pyserial` (`pip install pyserial`),
   and `bootload_firmware.py` from this repository. Tested from Linux; macOS
-  should work the same. On Windows the script needs a small change (it uses
-  the Unix-only `tty` module), or use another V2 flashing tool.
+  should work the same. On Windows use NanoVNA-QT instead, with no Python
+  needed: see [On Windows](#on-windows) below.
 
 ## 1. Put the unit in its bootloader
 
@@ -30,7 +30,9 @@ overwrites it.
 **SAA-2N note:** the usual V2 trick, holding the jog **left** while switching
 on, does start the bootloader, but on the SAA-2N we tested the bootloader then
 fails to connect over USB (Linux: `device descriptor read/64, error -32`;
-Windows: "Device Descriptor Request Failed"). Starting it from a running
+Windows: "Device Descriptor Request Failed"). It depends on the unit: on
+another SAA-2N, bought in 2020, it connects every time
+([issue #9](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9)), so it is worth a try. Starting it from a running
 firmware works every time, which is why this firmware adds the jog in/right
 power-on path and the USB command above.
 
@@ -56,11 +58,27 @@ python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-x.y.bin      #
 (`/dev/ttyACM0` on Linux, `/dev/cu.usbmodem…` on macOS.) It prints a row of
 dots, then `Resetting`, and the unit starts DipStick.
 
+### On Windows
+
+The script doesn't run on Windows as it is (it uses the Unix-only `tty`
+module). NanoVNA-QT does the same job. These steps are from Gozdila (YO9YUL),
+who flashed V2-0.7 with NanoVNA-QT v1.2 on Windows 11
+([issue #9](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9)); we have not tried them ourselves.
+
+1. Put the unit in its bootloader, as in step 1 above.
+2. Open Device Manager > Ports (COM & LPT) and note which COM port the unit is
+   on. Windows' built-in driver is enough.
+3. In NanoVNA-QT pick exactly that port, then Device > Update firmware, and
+   choose the `.bin` file you downloaded.
+
+### While it flashes
+
 **Don't switch the unit off while it flashes.** If only the USB connection
 drops, the unit should still be in the bootloader: plug back in and run the
 same command again. If the power goes off partway, the half-written image may not
-start, and on the SAA-2N the jog-left power-on bootloader can't connect over
-USB (see above), so recovery would then need an SWD programmer. The jog
+start. Then try the jog-left power-on bootloader: it connects over USB on some
+SAA-2N units but not on others (see above). Where it doesn't, recovery needs an
+SWD programmer. The jog
 in/right rescue lives inside the firmware image, so it only helps once a
 complete image is on the unit.
 
