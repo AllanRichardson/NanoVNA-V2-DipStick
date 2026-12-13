@@ -2,10 +2,10 @@
 
 ## Before you start
 
-- **What you lose:** your saved calibrations and the touch calibration. That
-  is everything a V2_2 stores. There is no factory data in the flash, so
-  nothing needs backing up: you recalibrate with the kit that came with the
-  unit (about a minute per range).
+- **What you lose:** your saved calibrations and the touch calibration. We
+  found no separate factory calibration in Zeenko's firmware. If your unit came
+  with one already saved in a slot, flashing erases it too. Either way, you
+  recalibrate with the kit that came with the unit (about a minute per range).
 - **Your way back:** keep a copy of your unit's factory firmware. For the
   SAA-2N, Zeenko publishes it on [zeenko.tech](https://zeenko.tech/); flash it
   the same way as below to go back.
