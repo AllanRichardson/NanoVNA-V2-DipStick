@@ -357,7 +357,9 @@ void dt_ui_mode_normal(void) {}
 void ui_enter_dfu(void) {
 	ili9341_spi_wait_bulk();
 	ili9341_spi_buffer = ili9341_spi_buffers;
-	ili9341_fill(0, 0, LCD_WIDTH, LCD_HEIGHT, RGB565(0, 0, 0));
+	// Portrait: the panel is LCD_HEIGHT wide x LCD_WIDTH tall, so fill that
+	// (the old LCD_WIDTH x LCD_HEIGHT left the bottom of the 3" screen uncleared).
+	ili9341_fill(0, 0, LCD_HEIGHT, LCD_WIDTH, RGB565(0, 0, 0));
 	ili9341_set_background(RGB565(0, 0, 0));
 	ili9341_set_foreground(RGB565(255, 212, 0));            // DipStick yellow
 	ili9341_drawstring_size("FIRMWARE", 16, 40, 3);

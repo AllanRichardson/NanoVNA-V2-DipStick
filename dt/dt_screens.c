@@ -181,7 +181,7 @@ static void soft_keys(const dt_model_t *m) {
     dt_color_t c = main ? T->on_accent : T->accent_text;
     if (m->keys[k][0] == DT_KEY_DOWN[0])    tri_down(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, c);
     else if (m->keys[k][0] == DT_KEY_UP[0]) tri_up(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, c);
-    else dt_text(x + w / 2, DT_KEYS_Y + 11 + (DT_KEYS_H - 36) / 2, &dt_font_bodyb, c, DT_CENTER, m->keys[k]);
+    else dt_text(x + w / 2, DT_KEYS_Y + (DT_KEYS_H - dt_font_bodyb.height) / 2, &dt_font_bodyb, c, DT_CENTER, m->keys[k]);
   }
 }
 
@@ -353,9 +353,11 @@ static void build_owner(const dt_model_t *m) { (void)m; }
 // Antenna check
 //------------------------------------------------------------------------------
 #define G_X 12
-#define G_Y 336                              // room for the MODE sub-row above the graph
-#define G_W 296
-#define G_H 92
+// Graph sits under the MODE sub-row. Computed from the proportional rows above
+// so it lands on the panel (the old 336 was below the 320px-tall 3" screen).
+#define G_Y (DT_STATUS_H + DT_CHECK_HERO_H + 5 * DT_CHECK_ROW_H + DT_CHECK_MODE_H + DT_CHECK_ACT_H + 4 * DT_H / 480)
+#define G_W (296 * DT_W / 320)
+#define G_H (92 * DT_H / 480)
 
 static int graph_x(const dt_model_t *m, uint32_t f) {
   if (m->f1 <= m->f0) return G_X;
@@ -371,29 +373,30 @@ static int graph_y(float swr) {
 }
 
 static void build_check(const dt_model_t *m) {
-  char b1[32], b2[32];
-  // Hero row: big SWR
-  int y = DT_STATUS_H, h = 100;
+  char b1[24], b2[24];
+  // Hero row: big SWR. Height is proportional (DT_CHECK_HERO_H); content
+  // positions scale with it so the row never overflows on a short panel.
+  int y = DT_STATUS_H, h = DT_CHECK_HERO_H;
   highlight(y, h, T->accent);
-  dt_text(18, y + 8, &dt_font_small, T->muted, DT_LEFT, "SWR AT TARGET");
+  dt_text(18, y + 8 * h / 100, &dt_font_small, T->muted, DT_LEFT, "SWR AT TARGET");
   if (!(m->flags & DTM_VALID)) {
-    dt_text(18, y + 40, &dt_font_big, T->muted, DT_LEFT, "Sweeping...");
+    dt_text(18, y + 40 * h / 100, &dt_font_big, T->muted, DT_LEFT, "Sweeping...");
   } else if (m->flags & DTM_OPEN) {
-    dt_text(18, y + 26, &dt_font_title, T->warn, DT_LEFT, "No load");
-    dt_text(18, y + 64, &dt_font_body, T->para, DT_LEFT, "Check coax and connector");
+    dt_text(18, y + 26 * h / 100, &dt_font_title, T->warn, DT_LEFT, "No load");
+    dt_text(18, y + 64 * h / 100, &dt_font_body, T->para, DT_LEFT, "Check coax and connector");
   } else {
     float ts = m->t_swr;                             // the big number: SWR where you'll operate
     if (ts < 9.995f) dt_fmt_fixed(b1, ts, 2); else strcpy(b1, "HI");
-    dt_text(14, y + 4, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
+    dt_text(14, y + 4 * h / 100, DT_HERO_NUM_FONT, T->strong, DT_LEFT, dt_strdup(b1));
     const char *tag; dt_color_t tc;
     if (m->flags & DTM_FLAT)   { tag = "FLAT"; tc = T->warn; }
     else if (ts <= 1.5f)       { tag = "GOOD"; tc = T->good; }
     else if (ts <= 2.0f)       { tag = "OK";   tc = T->text; }
     else                       { tag = "HIGH"; tc = T->warn; }
-    dt_text(DT_W - 14, y + 26, &dt_font_big, tc, DT_RIGHT, tag);
-    dt_text(DT_W - 14, y + 56, &dt_font_small, T->muted, DT_RIGHT, m->ref_label ? m->ref_label :
+    dt_text(DT_W - 14, y + 26 * h / 100, &dt_font_big, tc, DT_RIGHT, tag);
+    dt_text(DT_W - 14, y + 56 * h / 100, &dt_font_small, T->muted, DT_RIGHT, m->ref_label ? m->ref_label :
             ts <= 1.5f ? "under 1.5 : 1" : ts <= 2.0f ? "under 2 : 1" : "over 2 : 1");
-    if (m->stars && !(m->flags & DTM_FLAT)) rating(DT_W - 14, y + 75, 14, m->stars);
+    if (m->stars && !(m->flags & DTM_FLAT)) stars(DT_W - 14, y + 68 * h / 100, DT_HERO_STAR_FONT, m->stars);
   }
   y += h;
   // Detail rows
@@ -438,11 +441,12 @@ static void build_check(const dt_model_t *m) {
   }
   // MODE is a sub of TARGET: indented, snaps the target into that band-plan segment
   row_at(y, DT_CHECK_MODE_H, 32, "MODE (TAP OR PUSH)", m->mode ? m->mode : "-", T->accent_text); y += DT_CHECK_MODE_H;
-  // Action row: trim hint
-  int ah = 41;
+  // Action row: trim hint. Height is proportional (DT_CHECK_ACT_H); content
+  // positions scale with it so the two-line hint never overflows.
+  int ah = DT_CHECK_ACT_H;
   if (m->uncal) {
-    dt_text(18, y + 5, &dt_font_bodyb, T->warn, DT_LEFT, "NOT CALIBRATED");
-    dt_text(18, y + 22, &dt_font_small, T->muted, DT_LEFT, "Readings are rough. Press CAL to calibrate.");
+    dt_text(18, y + 5 * ah / 41, &dt_font_bodyb, T->warn, DT_LEFT, "NOT CALIBRATED");
+    dt_text(18, y + 22 * ah / 41, &dt_font_small, T->muted, DT_LEFT, "Readings are rough. Press CAL to calibrate.");
   } else if (ok && !(m->flags & DTM_FLAT)) {
     float ratio = (float)m->f_dip / (float)m->target;
     float pct = (ratio < 1.0f ? 1.0f - ratio : ratio - 1.0f) * 100.0f;
@@ -459,17 +463,17 @@ static void build_check(const dt_model_t *m) {
     if (!dir)    { check_mark(16, y + ah / 2 - 7, 14, 3, T->good); tx = 40; }
     dt_text(tx, y + (ah - dt_font_big.height) / 2, &dt_font_big, dir ? T->accent_text : T->good, DT_LEFT, dt_strdup(line));
     if (m->flags & (DTM_DIP_BELOW | DTM_DIP_ABOVE)) {
-      dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, "dip is outside");
-      dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, "the sweep");
+      dt_text(DT_W - 14, y + 7 * ah / 41, &dt_font_small, T->muted, DT_RIGHT, "dip is outside");
+      dt_text(DT_W - 14, y + 21 * ah / 41, &dt_font_small, T->muted, DT_RIGHT, "the sweep");
     } else if (dir) {
       uint32_t diff = m->f_dip > m->target ? m->f_dip - m->target : m->target - m->f_dip;
       char *p = cat(b2, "dip is "); dt_fmt_freq(p, diff);
-      dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
-      dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? "below target" : "above target");
+      dt_text(DT_W - 14, y + 7 * ah / 41, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
+      dt_text(DT_W - 14, y + 21 * ah / 41, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? "below target" : "above target");
     }
   } else if (ok) {
-    dt_text(18, y + 5, &dt_font_bodyb, T->para, DT_LEFT, "NO DIP");
-    dt_text(18, y + 22, &dt_font_small, T->muted, DT_LEFT, "Broadband antenna, dummy load or lossy coax.");
+    dt_text(18, y + 5 * ah / 41, &dt_font_bodyb, T->para, DT_LEFT, "NO DIP");
+    dt_text(18, y + 22 * ah / 41, &dt_font_small, T->muted, DT_LEFT, "Broadband antenna, dummy load or lossy coax.");
   }
   dt_hline(0, y + ah - 1, DT_W, 2, T->border);
   // Graph
