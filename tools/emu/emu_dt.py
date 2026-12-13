@@ -163,9 +163,14 @@ def raw_for(lx, ly):                    # inverse of read_touch, with the defaul
     return int(px * cal[2] / 16 + cal[0]), int(py * cal[3] / 16 + cal[1])
 
 call('dt_ui_start')
+# The real firmware's main loop calls dt_ui_draw() right after boot (main2.cpp),
+# so the initial screen is rendered before the first capture. dt_ui_start leaves
+# the frame dirty; render it here (redraw=0: no sweep side effects).
+call('dt_ui_draw', 0)
 for step in script.split(','):
     if step.startswith('SHOT:'): shot(step[5:])
     elif step == 'SWEEP': call('dt_ui_draw', 1)
+    elif step == 'DRAW': call('dt_ui_draw', 0)
     elif step.startswith(('T:', 'P:')):
         k, x, y = step.split(':')
         x, y = int(x), int(y)

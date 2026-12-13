@@ -153,16 +153,32 @@ void dt_screen_build(const dt_model_t *m);
 // Layout constants shared with touch handling. Expressed as proportions of the
 // logical grid (DT_W x DT_H) so the same source lays out on any panel: 320x480
 // (H4, SAA-2N) or 240x320 (3" SAA-2, ILI9341).
-#define DT_STATUS_H   (22 * DT_H / 480)
+// Bars must stay tall enough for the (fixed-pixel) fonts they hold, so take
+// the larger of the proportional height and a minimum that fits the text.
+#define DT_MAX(a, b)    ((a) > (b) ? (a) : (b))
+#define DT_STATUS_H   DT_MAX(22 * DT_H / 480, 18)
 #define DT_KEYS_Y     (444 * DT_H / 480)
 #define DT_KEYS_H     (DT_H - DT_KEYS_Y)
 #define DT_MENU_ROW_H (36 * DT_H / 480)
 #define DT_CHECK_ROW_H    (29 * DT_H / 480)                              // Antenna Check detail rows
-#define DT_CHECK_TARGET_Y (DT_STATUS_H + 100 * DT_H / 480 + 4 * DT_CHECK_ROW_H)   // the TARGET row
+#define DT_CHECK_HERO_H   (100 * DT_H / 480)                             // big-SWR hero row
+#define DT_CHECK_ACT_H    (41 * DT_H / 480)                              // action row under MODE
+#define DT_CHECK_TARGET_Y (DT_STATUS_H + DT_CHECK_HERO_H + 4 * DT_CHECK_ROW_H)   // the TARGET row
 #define DT_CHECK_MODE_H   (24 * DT_H / 480)                              // indented MODE sub-row under TARGET
 #define DT_CHECK_MODE_Y   (DT_CHECK_TARGET_Y + DT_CHECK_ROW_H)
 #define DT_CABLE_LEN_H    (100 * DT_H / 480)                             // Cable Check length card
 #define DT_CABLE_COAX_Y   (DT_STATUS_H + DT_CABLE_LEN_H)  // the COAX row under it
+
+// The Antenna Check hero row must leave room for the graph below it, so on a
+// short panel (3" SAA-2, DT_H < 400) it uses a smaller "big" number and star
+// font than the 4" grid (320x480).
+#if DT_H < 400
+#define DT_HERO_NUM_FONT  (&dt_font_big)      // 20px
+#define DT_HERO_STAR_FONT (&dt_font_star16)   // 16px
+#else
+#define DT_HERO_NUM_FONT  (&dt_font_huge)     // 70px
+#define DT_HERO_STAR_FONT (&dt_font_star24)   // 24px
+#endif
 // Coax row under a touch while the selector is open: 0..n-1,
 // -1 on the box but not a row (the heading), -2 outside the box
 int dt_coax_hit(const dt_model_t *m, int x, int y);
