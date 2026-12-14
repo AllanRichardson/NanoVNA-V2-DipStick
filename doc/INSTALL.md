@@ -11,7 +11,7 @@
   the same way as below to go back.
 - **You need:** a USB cable, Python 3 with `pyserial` (`pip install pyserial`),
   and `bootload_firmware.py` from this repository. Tested from Linux; macOS
-  should work the same. On Windows use NanoVNA-QT instead, with no Python
+  should work the same. On Windows NanoVNA-QT is the easier way, with no Python
   needed: see [On Windows](#on-windows) below.
 
 ## 1. Put the unit in its bootloader
@@ -60,8 +60,7 @@ dots, then `Resetting`, and the unit starts DipStick.
 
 ### On Windows
 
-The script doesn't run on Windows as it is (it uses the Unix-only `tty`
-module). NanoVNA-QT does the same job. These steps are from Gozdila (YO9YUL),
+The easiest way is NanoVNA-QT. These steps are from Gozdila (YO9YUL),
 who flashed V2-0.7 with NanoVNA-QT v1.2 on Windows 11
 ([issue #9](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9)); we have not tried them ourselves.
 
@@ -76,6 +75,11 @@ Another program that works is
 flashed an SAA-2N with it in about two minutes
 ([issue #9](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9)). We
 haven't tried it ourselves, so we have no steps for it here.
+
+`bootload_firmware.py` should run on Windows too, with a fix from miertink. Get
+the current copy from this repository (older ones stop with an error about
+`termios` or `tty`), and give it your COM port: `-s COM5`, for example. We have
+no Windows test of our own yet.
 
 ### While it flashes
 
