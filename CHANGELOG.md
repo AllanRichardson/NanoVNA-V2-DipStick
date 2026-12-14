@@ -4,14 +4,16 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
-## Unreleased
+## Current
 
 - **3″ SAA-2 (ILI9341 320×240) support.** The display dimensions and layout
   constants are now overridable, so the same source lays out on both the 4″
   SAA-2N (480×320 ST7796) and the 3″ SAA-2 (320×240 ILI9341). New
   `build-saa2.sh` builds the 3″ SAA-2 firmware (no `-DDISPLAY_ST7796`).
-  Verified on a physical 3″ SAA-2: 50 Ω load reads 51.9–53.4 Ω across
-  100 MHz–1 GHz (max SWR 1.10), and a 25 in RG58 cable measures 25.5–28 in.
+  Verified on a physical 3″ SAA-2: touch calibration, a 50 Ω load reading
+  51.9–53.4 Ω across 100 MHz–1 GHz (max SWR 1.10), a 25 in RG58 cable
+  measuring 25.5–28 in, and Antenna Check on real antennas giving the
+  expected SWR and dip location.
 - **3.2 KB more room in flash.** About's "Community built" line is drawn in
   the regular small font, the change DipStick made for the H4 in DT-2.0
   (from our note on #225). Nothing else used the bold small font, so it
@@ -71,7 +73,7 @@ goes back.
   MHz, RESET, BACK, and a frequency outside the band), touch calibration and
   the rescue keys. Then run on a real 4" SAA-2N, where everything worked.
 
-- `build-saa2n.sh` works from a fresh clone. It failed before on a missing
+  - `build-saa2n.sh` works from a fresh clone. It failed before on a missing
   generated header (`libopencm3/stm32/f1/nvic.h`).
 
 ## V2-0.6
