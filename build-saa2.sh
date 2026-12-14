@@ -7,13 +7,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 command -v arm-none-eabi-gcc >/dev/null 2>&1 || { echo "arm-none-eabi-gcc not found in PATH"; exit 1; }
 MODE=${1:-dt}
-LD=./gd32f303cc_with_bootloader_saa2n.ld
+LD=${LD:-./gd32f303cc_with_bootloader_saa2n.ld}
 # NOTE: no -DDISPLAY_ST7796 -> uses the ILI9341 320x240 driver (the 3" SAA-2 panel)
 COMMON="-DSWEEP_POINTS_MAX=201 -DDEFAULT_UI_OPTIONS=1"
 if [ "$MODE" = stock ]; then
   FLAGS="$COMMON -DSAVEAREA_MAX=7"; DT=0
 else
-  FLAGS="$COMMON -DSAVEAREA_MAX=5 -DSAVEAREA_BYTES_CFG=12288 -DAPP_FLASH_END=0x08030000 -DDT_W=240 -DDT_H=320 -DLCD_WIDTH=320 -DLCD_HEIGHT=240"; DT=1
+  FLAGS="$COMMON -DSAVEAREA_MAX=5 -DSAVEAREA_BYTES_CFG=12288 -DAPP_FLASH_END=0x08030000 -DDT_W=240 -DDT_H=320 -DLCD_WIDTH=320 -DLCD_HEIGHT=240${CHECK:+ -DDT_LAYOUT_CHECK}"; DT=1
 fi
 # libopencm3 setup (same as build-saa2n.sh)
 [ -f libopencm3/include/libopencm3/stm32/f1/nvic.h ] || \

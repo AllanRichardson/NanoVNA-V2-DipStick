@@ -9,6 +9,16 @@
  */
 #define DT_PORT1_HINT "Screw the OPEN onto PORT 1, the lower connector on the right side. Finger-tight is enough."
 static void port_arrow(void) {
+#if DT_COMPACT
+  // 240 x 320: the band above y = 50; the unit drawn small at the right, PORT 1 lit
+  dt_text(14, 4, &dt_font_big, T->accent_text, DT_LEFT, "PORT 1");
+  dt_text(14, 30, &dt_font_small, T->muted, DT_LEFT, "S11 " MDOT " lower right. PORT 2 unused");
+  dt_frame(DT_W - 44, 4, 24, 40, 2, T->border);
+  dt_rect(DT_W - 40, 8, 16, 26, T->panel);
+  dt_rect(DT_W - 20, 11, 6, 7, T->border);
+  dt_rect(DT_W - 20, 30, 6, 7, T->accent);
+  return;
+#endif
   dt_text(18, 22, &dt_font_big, T->accent_text, DT_LEFT, "PORT 1");
   dt_text(18, 50, &dt_font_small, T->muted, DT_LEFT, "S11 " MDOT " lower port, right side");
   dt_text(18, 66, &dt_font_small, T->muted, DT_LEFT, "PORT 2 (upper) is not used");

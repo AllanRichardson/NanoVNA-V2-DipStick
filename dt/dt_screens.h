@@ -162,7 +162,14 @@ void dt_screen_build(const dt_model_t *m);
 #define DT_MENU_ROW_H (36 * DT_H / 480)
 #define DT_CHECK_ROW_H    (29 * DT_H / 480)                              // Antenna Check detail rows
 #define DT_CHECK_HERO_H   (100 * DT_H / 480)                             // big-SWR hero row
+// Short panels (240 x 320, the 3" and 3.2" SAA-2 / V2_2): screens that place things
+// at 4" pixel positions get their own compact geometry, under #if DT_COMPACT
+#define DT_COMPACT (DT_H < 400)
+#if DT_COMPACT
+#define DT_CHECK_ACT_H    31                                             // two lines of small text
+#else
 #define DT_CHECK_ACT_H    (41 * DT_H / 480)                              // action row under MODE
+#endif
 #define DT_CHECK_TARGET_Y (DT_STATUS_H + DT_CHECK_HERO_H + 4 * DT_CHECK_ROW_H)   // the TARGET row
 #define DT_CHECK_MODE_H   (24 * DT_H / 480)                              // indented MODE sub-row under TARGET
 #define DT_CHECK_MODE_Y   (DT_CHECK_TARGET_Y + DT_CHECK_ROW_H)
@@ -172,8 +179,8 @@ void dt_screen_build(const dt_model_t *m);
 // The Antenna Check hero row must leave room for the graph below it, so on a
 // short panel (3" SAA-2, DT_H < 400) it uses a smaller "big" number and star
 // font than the 4" grid (320x480).
-#if DT_H < 400
-#define DT_HERO_NUM_FONT  (&dt_font_big)      // 20px
+#if DT_COMPACT
+#define DT_HERO_NUM_FONT  (&dt_font_title)    // 36px, under the label
 #define DT_HERO_STAR_FONT (&dt_font_star16)   // 16px
 #else
 #define DT_HERO_NUM_FONT  (&dt_font_huge)     // 70px
