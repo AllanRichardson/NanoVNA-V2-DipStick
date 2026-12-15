@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run every emulator check on one firmware image and say whether it passed.
 
-Usage: check.py binary.bin binary.elf [--update]
+Usage: check.py binary.bin binary.elf [--update | --no-screens]
 
 For the SAA-2N (V2_2) image:
   - screens: a fixed walk through the menus, Settings, About, Advanced,
@@ -15,7 +15,9 @@ For the Plus4 image: start-up keys, touch calibration, and a calibration and
 Antenna Check through the real main loop with a stand-in for NanoRFE's
 measurement code (emu_plus4.py), compared with golden-plus4.txt.
 
---update records the current screens as the new fingerprints: use it only
+--no-screens skips the pixel comparison and keeps the rest: for automatic
+builds where the screens are expected to change, so no reference has to be
+kept up to date. --update records the current screens as the new fingerprints: use it only
 after a change that is meant to change what is drawn, and look at the PNGs
 first. Exits 1 if anything failed. Needs: unicorn, pillow, pyelftools, and
 arm-none-eabi-nm on the PATH.
@@ -85,6 +87,7 @@ def compare(golden, fp, update, outdir):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     update = '--update' in sys.argv
+    screens = '--no-screens' not in sys.argv
     if len(args) != 2:
         sys.exit(__doc__)
     img, elf = (os.path.abspath(a) for a in args)
@@ -110,7 +113,7 @@ def main():
         m = re.search(r'returned early: (\d+)', o)
         result('Plus4 main loop', code == 0 and o.rstrip().endswith('ok') and m and m.group(1) == '0',
                '' if m and m.group(1) == '0' else o.strip()[-300:])
-        compare('golden-plus4.txt', fingerprints(out), update, out)
+        if screens: compare('golden-plus4.txt', fingerprints(out), update, out)
     else:
         boot = os.path.join(ROOT, 'bootloader', 'binary.bin')
         code, o = run('emu_bootloader.py', boot, img)
@@ -126,7 +129,7 @@ def main():
                 ok = (flags == ['0', '0'] and fp.get('leftover_sweep') == fp.get('band_picked')   # nothing shown
                       and fp.get('fresh_sweep') != fp.get('leftover_sweep'))                  # analysed
                 result('sweeps after a band change', ok, '' if ok else f'flags {flags}')
-            compare('golden-saa2n.txt', fingerprints(out), update, out)
+            if screens: compare('golden-saa2n.txt', fingerprints(out), update, out)
 
     failed = [n for n, ok, _ in results if not ok]
     print('ALL PASSED' if not failed else f"FAILED: {', '.join(failed)}")
