@@ -13,7 +13,8 @@ script: comma list of steps: R L C LONG (jog right/left/click/long press),
         STALE (an old range's sweep), FLAG (print dt_sweep_fresh),
         T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SHOT:name
 """
-import os, struct, subprocess, sys
+import os, struct, sys
+import elfinfo
 from unicorn import *
 from unicorn.arm_const import *
 from PIL import Image
@@ -22,16 +23,12 @@ img_path, elf, outdir = sys.argv[1:4]
 script = sys.argv[4] if len(sys.argv) > 4 else "SHOT:start,R,SHOT:r1,C,SHOT:c1,LONG,SHOT:back"
 os.makedirs(outdir, exist_ok=True)
 
-syms = {}
-for line in subprocess.run(['arm-none-eabi-nm', '-C', elf], capture_output=True, text=True).stdout.splitlines():
-    p = line.split(' ', 2)
-    if len(p) == 3:
-        name = p[2].split('(')[0] if '(' in p[2] and not p[2].startswith('(') else p[2]
-        syms.setdefault(name, int(p[0], 16))
-        syms.setdefault(p[2], int(p[0], 16))
+syms = elfinfo.symbols(elf)
+layout = elfinfo.Layouts(elf)               # structure offsets from the debug info, read when first needed
 def S(n): return syms[n]
 
-FLASH, APP, RAM = 0x08000000, 0x08004000, 0x20000000
+FLASH, APP, RAM = 0x08000000, S('vector_table'), 0x20000000   # app: 0x08004000, Plus4 0x08008000
+FLIP = APP == 0x08004000              # the SAA-2N build's default, its panel sits 180 degrees round
 RET = 0x08000100                      # return trap (bootloader area, never executed)
 code = open(img_path, 'rb').read()
 uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
@@ -110,20 +107,24 @@ hooks = {
     'UIHW::touchPosition': h_touch,
 }
 # What is swept: DipStick's range changes are recorded in current_props and vnaMeasurement (as the V2 does),
-# so SWEEP can fill measured[] for the range on screen. Offsets: properties_t and VNAMeasurement (gdb on the ELF).
-P_F0, P_F1, P_PTS, P_STAT = 0x08, 0x10, 0x18, 0x1a
-V_START, V_STEP, V_PTS = 0xc0, 0xc8, 0xd0
+# so SWEEP can fill measured[] for the range on screen. Offsets of properties_t and VNAMeasurement come
+# from the ELF's debug info (elfinfo.py).
+def P(m): return layout.offset('properties_t', m)
 def props_range():
     cp = S('current_props')
-    f0, f1 = struct.unpack('<qq', uc.mem_read(cp + P_F0, 16)); n = struct.unpack('<h', uc.mem_read(cp + P_PTS, 2))[0]
+    f0, = struct.unpack('<q', uc.mem_read(cp + P('_frequency0'), 8)); f1, = struct.unpack('<q', uc.mem_read(cp + P('_frequency1'), 8))
+    n, = struct.unpack('<h', uc.mem_read(cp + P('_sweep_points'), 2))
     return f0, f1, n
 def set_range(f0=None, f1=None, n=None):
     cp = S('current_props'); o0, o1, on = props_range()
     f0 = o0 if f0 is None else f0; f1 = o1 if f1 is None else f1; n = on if n is None else n
-    uc.mem_write(cp + P_F0, struct.pack('<qqh', f0, f1, n))
+    uc.mem_write(cp + P('_frequency0'), struct.pack('<q', f0)); uc.mem_write(cp + P('_frequency1'), struct.pack('<q', f1))
+    uc.mem_write(cp + P('_sweep_points'), struct.pack('<h', n))
     if 'vnaMeasurement' in syms:
         vm = S('vnaMeasurement'); step = (f1 - f0) // (n - 1) if n > 1 else 0
-        uc.mem_write(vm + V_START, struct.pack('<qqi', f0, step, n))
+        V = lambda m: vm + layout.offset('VNAMeasurement', m)
+        uc.mem_write(V('sweepStartHz'), struct.pack('<q', f0)); uc.mem_write(V('sweepStepHz'), struct.pack('<q', step))
+        uc.mem_write(V('sweepPoints'), struct.pack('<i', n))
 def h_set_freq(uc, a, s, _):            # UIActions::set_sweep_frequency(SweepParameter r0, freqHz_t r2:r3)
     t = uc.reg_read(UC_ARM_REG_R0); f = uc.reg_read(UC_ARM_REG_R2) | (uc.reg_read(UC_ARM_REG_R3) << 32)
     if t == 0: set_range(f0=f)
@@ -183,9 +184,9 @@ def event(btn, typ):
     call(S('dt_host_push_event(UIHW::UIEvent)'), btn | (typ << 8))
     call('dt_host_input')
 
-def raw_for(lx, ly):                    # inverse of read_touch, with the defaults (FLIP on)
+def raw_for(lx, ly):                    # inverse of read_touch, with the build's defaults
     cal = struct.unpack('<4h', uc.mem_read(S('config') + 20, 8))   # config_t.touch_cal
-    px, py = 480 - lx, 320 - ly                                      # build default: FLIP on
+    px, py = (480 - lx, 320 - ly) if FLIP else (lx, ly)
     return int(px * cal[2] / 16 + cal[0]), int(py * cal[3] / 16 + cal[1])
 
 call('dt_ui_start')
@@ -193,15 +194,21 @@ for step in script.split(','):
     if step.startswith('SHOT:'): shot(step[5:])
     elif step == 'CAL':                                    # a saved HF ALL calibration (1.5-31 MHz, 201 points) in use
         set_range(1_500_000, 31_000_000, 201)
-        cp = S('current_props'); st = struct.unpack('<H', uc.mem_read(cp + P_STAT, 2))[0]
-        uc.mem_write(cp + P_STAT, struct.pack('<H', st | 0x100))   # CALSTAT_APPLY
-        # ... and saved in slot 0, which is what DipStick's band list checks (flash.hpp: slots from 0x08031000)
-        size, csum_at, slot0 = 11424, 0x2c98, 0x08031000          # sizeof(properties_t), &checksum (gdb)
-        b = bytearray(uc.mem_read(cp, size)); b[0:4] = struct.pack('<I', 0x8008123c)   # CONFIG_MAGIC
+        if call('dt_sweep_start') != 1_500_000:          # the firmware reads back what was written
+            sys.exit('CAL: dt_sweep_start() does not see the range written to current_props (layout changed?)')
+        cp = S('current_props'); st = struct.unpack('<H', uc.mem_read(cp + P('_cal_status'), 2))[0]
+        uc.mem_write(cp + P('_cal_status'), struct.pack('<H', st | 0x100))   # CALSTAT_APPLY (common.hpp)
+        # ... and saved in slot 0, which is what DipStick's band list checks. The slot address
+        # (flash.hpp) and CONFIG_MAGIC (common.hpp) are not in the debug info: the firmware's own
+        # get_properties(0) checks them below, with the checksum
+        size, csum_at, slot0 = layout.size('properties_t'), P('checksum'), 0x08031000
+        b = bytearray(uc.mem_read(cp, size)); b[P('magic'):P('magic') + 4] = struct.pack('<I', 0x8008123c)
         v = 0
         for (w,) in struct.iter_unpack('<I', bytes(b[:size - 8])): v = ((((v << 1) | (v >> 31)) & 0xffffffff) + w) & 0xffffffff
         b[csum_at:csum_at + 4] = struct.pack('<I', v)
         uc.mem_write(slot0, bytes(b)); uc.mem_write(cp, bytes(b))
+        if not call('get_properties', 0):
+            sys.exit('CAL: the firmware rejects the slot written at 0x08031000 (slot address, CONFIG_MAGIC or checksum changed?)')
         call('dt_host_init()')
     elif step == 'SWEEP':                                  # a sweep of what is swept now finished (the main loop)
         f0, f1, n = props_range(); m = S('measured')
