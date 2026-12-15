@@ -70,6 +70,8 @@ look at those pictures, then record them as the new reference with
 `check.py binary.bin binary.elf --update` and commit the golden file with
 the change. A change that should not touch the screens, such as building for
 size, must pass without `--update`.
+`--no-screens` runs everything except the pixel comparison, for automatic
+builds where screen changes are expected.
 
 **`emu_dt.py`** runs DipStick's interface from `binary.bin`: the startup
 code, the C++ constructors, then `dt_ui_start()` and the input path, with
