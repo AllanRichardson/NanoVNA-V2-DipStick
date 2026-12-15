@@ -36,6 +36,8 @@ OBJS += $(BOARDNAME)/board.o \
 ifeq ($(DT),1)
 OBJS += dt/dt_gfx.o dt/dt_fonts.o dt/dt_screens.o dt/dt_core.o dt/dt_host.o dt/dt_v2stubs.o
 CPPFLAGS += -DDT_V2 -DDT_HOST_PORT_ARROW -Idt
+# The menus and analyzer are built for size, which frees almost 9 KB. Sweeping and drawing stay at -O2.
+dt/dt_core.o: CPPFLAGS += -Os
 # DipStick replaces the stock UI and graph: leave them out (dt_v2stubs.cpp)
 OBJS := $(filter-out ui.o plot.o,$(OBJS))
 endif

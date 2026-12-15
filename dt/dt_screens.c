@@ -53,6 +53,9 @@ char *dt_fmt_uint(char *p, uint32_t v) {
 
 char *dt_fmt_fixed(char *p, float v, int decimals) {
   if (v < 0) { *p++ = '-'; v = -v; }
+  // Cap the size: an infinite or huge value (R and X near an open) would make the cast below
+  // undefined and the text longer than the buffers it goes into. Nothing shown needs more.
+  if (!(v < 99999.0f)) v = 99999.0f;               // (99999.99 would round up to 100000 in float)
   uint32_t scale = 1;
   for (int i = 0; i < decimals; i++) scale *= 10;
   uint32_t n = (uint32_t)(v * scale + 0.5f);
@@ -178,7 +181,7 @@ static void soft_keys(const dt_model_t *m) {
     dt_color_t c = main ? T->on_accent : T->accent_text;
     if (m->keys[k][0] == DT_KEY_DOWN[0])    tri_down(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, c);
     else if (m->keys[k][0] == DT_KEY_UP[0]) tri_up(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, c);
-    else dt_text(x + w / 2, DT_KEYS_Y + 11, &dt_font_bodyb, c, DT_CENTER, m->keys[k]);
+    else dt_text(x + w / 2, DT_KEYS_Y + 11 + (DT_KEYS_H - 36) / 2, &dt_font_bodyb, c, DT_CENTER, m->keys[k]);
   }
 }
 
@@ -368,7 +371,7 @@ static int graph_y(float swr) {
 }
 
 static void build_check(const dt_model_t *m) {
-  char b1[24], b2[24];
+  char b1[32], b2[32];
   // Hero row: big SWR
   int y = DT_STATUS_H, h = 100;
   highlight(y, h, T->accent);
@@ -419,9 +422,10 @@ static void build_check(const dt_model_t *m) {
   } else strcpy(b1, "none");
   row(y, rh, "2:1 WIDTH", ok ? dt_strdup(b1) : "-", T->text); y += rh;
   if (ok && m->band_hi > m->band_lo) {
-    char *p = dt_fmt_fixed(b1, m->swr_edge_lo, 2);
+    // "HI" from 10:1 up, as on the SWR rows: an open or shorted port gives a huge or infinite SWR
+    char *p = m->swr_edge_lo < 9.995f ? dt_fmt_fixed(b1, m->swr_edge_lo, 2) : cat(b1, "HI");
     p = cat(p, "  " MDOT "  ");
-    dt_fmt_fixed(p, m->swr_edge_hi, 2);
+    if (m->swr_edge_hi < 9.995f) dt_fmt_fixed(p, m->swr_edge_hi, 2); else cat(p, "HI");
     row(y, rh, "BAND EDGES", dt_strdup(b1), T->text);
   } else row(y, rh, "BAND EDGES", "-", T->text);
   y += rh;
@@ -690,6 +694,9 @@ static void build_cal_step(const dt_model_t *m) {
       dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, alike ? "OPEN and LOAD match" : "OPEN read like a LOAD");
       msg = alike ? "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN."
                   : "Put the OPEN back on PORT 1 and press REDO OPEN.";
+    } else if (warn == 5) {                          // the OPEN and SHORT steps measured the same part
+      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, "OPEN and SHORT match");
+      msg = "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.";   // two lines: three ran over the frame
     } else {
       p = cat(b, "That reads like ");
       p = cat(p, warn == 1 ? "an OPEN" : warn == 2 ? "a SHORT" : "a LOAD");
@@ -769,13 +776,16 @@ static void build_about(const dt_model_t *m) {
   dt_rect(18, 44, 60, 60, T->accent);
   dt_text(48, 60, &dt_font_big, T->on_accent, DT_CENTER, "DT");
   dt_text(92, 42, &dt_font_title, T->strong, DT_LEFT, "DipStick");
-  dt_text(92, 72, &dt_font_body, T->text, DT_LEFT, "by Dude Tested");
-  dt_text(92, 94, &dt_font_small, T->muted, DT_LEFT, m->version ? m->version : "");
+  dt_text(92, 73, &dt_font_smallb, T->accent_text, DT_LEFT, "Community built");    // for everyone who tests, reports and sends code
+  dt_text(92, 87, &dt_font_body, T->text, DT_LEFT, "by Dude Tested and Friends");
+  dt_text(92, 104, &dt_font_small, T->muted, DT_LEFT, m->version ? m->version : "");
   int y = 120;
   dt_hline(0, y, DT_W, 1, T->border);
   y += 10;
   y += wrap(18, y, DT_W - 36, &dt_font_body, T->para,
-#if defined(DT_FV3)
+#if defined(DT_F1)
+            "Free and open source (GPL). Experimental build for the original NanoVNA-F, using its maker's published drivers (BH5HNU); DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
+#elif defined(DT_FV3)
             "Free and open source (GPL). Experimental build of the NanoVNA-F V2 port for the NanoVNA-F V3; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
 #elif defined(DT_FV2)
             "Free and open source (GPL). This port is its own firmware for the NanoVNA-F V2; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
@@ -975,7 +985,7 @@ int dt_chart_hit(const dt_model_t *m, int x, int y) {
 }
 
 static void build_chart(const dt_model_t *m) {
-  char b1[24], b2[24];
+  char b1[32], b2[32];
   // Marker readout
   int y = DT_STATUS_H, h = 90;
   highlight(y, h, T->accent);

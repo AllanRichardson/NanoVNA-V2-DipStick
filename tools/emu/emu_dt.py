@@ -9,7 +9,9 @@ are replaced: lcd_bulk (captured into a framebuffer), ili9341_set_madctl
 
 Usage: emu_dt.py binary.bin binary.elf outdir [script]
 script: comma list of steps: R L C LONG (jog right/left/click/long press),
-        T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SWEEP (a sweep finished), SHOT:name
+        CAL (a calibration for 1.5-31 MHz), SWEEP (a sweep finished: a dip at 14.2 MHz),
+        STALE (an old range's sweep), FLAG (print dt_sweep_fresh),
+        T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SHOT:name
 """
 import os, struct, subprocess, sys
 from unicorn import *
@@ -107,10 +109,34 @@ hooks = {
     'ili9341_set_madctl': h_madctl,
     'UIHW::touchPosition': h_touch,
 }
+# What is swept: DipStick's range changes are recorded in current_props and vnaMeasurement (as the V2 does),
+# so SWEEP can fill measured[] for the range on screen. Offsets: properties_t and VNAMeasurement (gdb on the ELF).
+P_F0, P_F1, P_PTS, P_STAT = 0x08, 0x10, 0x18, 0x1a
+V_START, V_STEP, V_PTS = 0xc0, 0xc8, 0xd0
+def props_range():
+    cp = S('current_props')
+    f0, f1 = struct.unpack('<qq', uc.mem_read(cp + P_F0, 16)); n = struct.unpack('<h', uc.mem_read(cp + P_PTS, 2))[0]
+    return f0, f1, n
+def set_range(f0=None, f1=None, n=None):
+    cp = S('current_props'); o0, o1, on = props_range()
+    f0 = o0 if f0 is None else f0; f1 = o1 if f1 is None else f1; n = on if n is None else n
+    uc.mem_write(cp + P_F0, struct.pack('<qqh', f0, f1, n))
+    if 'vnaMeasurement' in syms:
+        vm = S('vnaMeasurement'); step = (f1 - f0) // (n - 1) if n > 1 else 0
+        uc.mem_write(vm + V_START, struct.pack('<qqi', f0, step, n))
+def h_set_freq(uc, a, s, _):            # UIActions::set_sweep_frequency(SweepParameter r0, freqHz_t r2:r3)
+    t = uc.reg_read(UC_ARM_REG_R0); f = uc.reg_read(UC_ARM_REG_R2) | (uc.reg_read(UC_ARM_REG_R3) << 32)
+    if t == 0: set_range(f0=f)
+    elif t == 1: set_range(f1=f)
+    ret(uc, 0)
+def h_set_points(uc, a, s, _):
+    set_range(n=uc.reg_read(UC_ARM_REG_R0)); ret(uc, 0)
+for n, fn in (('UIActions::set_sweep_frequency', h_set_freq), ('UIActions::set_sweep_points', h_set_points)):
+    if n in syms: hooks[n] = fn
 for n in ['config_save', 'UIActions::config_save', 'UIActions::caldata_save', 'UIActions::set_sweep_frequency',
           'UIActions::set_sweep_points', 'dt_host_sweep_blocking', 'dt_host_collect_blocking', 'delay',
           'UIActions::enterBootload']:
-    if n in syms: hooks[n] = lambda uc, a, s, _: ret(uc, 0)
+    if n in syms and n not in hooks: hooks[n] = lambda uc, a, s, _: ret(uc, 0)
     else: print('no symbol', n)
 for n, fn in hooks.items():
     a = S(n) & ~1
@@ -165,7 +191,28 @@ def raw_for(lx, ly):                    # inverse of read_touch, with the defaul
 call('dt_ui_start')
 for step in script.split(','):
     if step.startswith('SHOT:'): shot(step[5:])
-    elif step == 'SWEEP': call('dt_ui_draw', 1)
+    elif step == 'CAL':                                    # a saved HF ALL calibration (1.5-31 MHz, 201 points) in use
+        set_range(1_500_000, 31_000_000, 201)
+        cp = S('current_props'); st = struct.unpack('<H', uc.mem_read(cp + P_STAT, 2))[0]
+        uc.mem_write(cp + P_STAT, struct.pack('<H', st | 0x100))   # CALSTAT_APPLY
+        # ... and saved in slot 0, which is what DipStick's band list checks (flash.hpp: slots from 0x08031000)
+        size, csum_at, slot0 = 11424, 0x2c98, 0x08031000          # sizeof(properties_t), &checksum (gdb)
+        b = bytearray(uc.mem_read(cp, size)); b[0:4] = struct.pack('<I', 0x8008123c)   # CONFIG_MAGIC
+        v = 0
+        for (w,) in struct.iter_unpack('<I', bytes(b[:size - 8])): v = ((((v << 1) | (v >> 31)) & 0xffffffff) + w) & 0xffffffff
+        b[csum_at:csum_at + 4] = struct.pack('<I', v)
+        uc.mem_write(slot0, bytes(b)); uc.mem_write(cp, bytes(b))
+        call('dt_host_init()')
+    elif step == 'SWEEP':                                  # a sweep of what is swept now finished (the main loop)
+        f0, f1, n = props_range(); m = S('measured')
+        for i in range(max(n, 0)):                       # an antenna: 50 ohm at 14.2 MHz, X = 300 (f/f0 - f0/f)
+            f = f0 + (f1 - f0) * i / max(n - 1, 1); x = 300 * (f / 14.2e6 - 14.2e6 / f)
+            g = complex(0, x) / complex(100, x)
+            uc.mem_write(m + 8 * i, struct.pack('<ff', g.real, g.imag))
+        if 'dt_sweep_fresh' in syms: uc.mem_write(S('dt_sweep_fresh'), b'\x01')   # DT-1.17 and later
+        call('dt_ui_draw', 1)
+    elif step == 'STALE': call('dt_ui_draw', 1)            # a 'sweep' left over from the previous range
+    elif step == 'FLAG': print('dt_sweep_fresh =', uc.mem_read(S('dt_sweep_fresh'), 1)[0] if 'dt_sweep_fresh' in syms else 'none')
     elif step.startswith(('T:', 'P:')):
         k, x, y = step.split(':')
         x, y = int(x), int(y)

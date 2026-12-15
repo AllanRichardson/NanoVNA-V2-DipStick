@@ -4,6 +4,28 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
+## V2-0.8 (test build, not yet run on a real unit)
+
+Brings the port up to DipStick DT-1.17. The files in `dt/` are again exact
+copies of DipStick's. This is the same firmware, byte for byte, as the V2_2
+folder proposed to DipStick in
+[pull request #225](https://github.com/HamRadioDude/NanoVNA-DipStick/pull/225).
+
+- **A new band no longer shows the previous band's sweep** in Antenna Check
+  and Tune Mode. Port: the V2 restarts its measurement when the range changes
+  but kept the old range's queued readings, so these are now dropped, and a
+  sweep only counts once it started after the change.
+- **"This band only" asks before replacing another band's calibration**, and
+  picks a free slot first.
+- **Calibrate refuses a calibration whose OPEN and SHORT read alike.**
+- **ADS-B 978 and 1090 MHz** are in the band list, under Other services.
+- Long numbers no longer overrun their space on the impedance, band-edge,
+  Saved Results and COMPARE screens. On Saved Results the armed DELETE key
+  reads CONFIRM.
+- Port: the menus and analyzer are built for size, as DT-1.17 would otherwise
+  leave 240 bytes of the 176 KB free. Sweeping and drawing are unchanged.
+- Not changed: with nothing connected, BAND EDGES can show a very large number.
+
 ## V2-0.7
 
 Brings the port up to DipStick DT-1.16. The files in `dt/` are again exact
