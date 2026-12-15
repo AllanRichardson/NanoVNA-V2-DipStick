@@ -64,6 +64,10 @@ def fingerprints(outdir):
 def compare(golden, fp, update, outdir):
     path = os.path.join(HERE, golden)
     if update:
+        failed = [n for n, ok, _ in results if not ok]
+        if failed or not fp:
+            result('screens not recorded', False, f"a check failed ({', '.join(failed)})" if failed else 'no screens were taken')
+            return
         with open(path, 'w') as f:
             f.write(f'# Screen fingerprints for {golden[7:-4]} (tools/emu/check.py --update)\n')
             for k, v in fp.items():
