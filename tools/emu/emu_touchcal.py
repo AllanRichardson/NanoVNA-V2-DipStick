@@ -5,6 +5,10 @@ Each panel reports garbage on the read that overlaps the lift, as a resistive
 panel may. After the calibration, taps all over the screen go through the
 firmware's own touch path; the worst error is printed in pixels.
 
+The panel size is the one the firmware draws (emu_dt.py finds it), and the
+crosses are where dt_host.cpp puts them: TOUCH_INSET (40) pixels in from the
+corners of the landscape panel.
+
 Usage: emu_touchcal.py binary.bin binary.elf
 """
 import contextlib, io, os, random, runpy, struct, sys, tempfile
@@ -19,15 +23,17 @@ def run(mirror, swap, garbage=True, bounce=False, short=False, miss=False, cance
     with contextlib.redirect_stdout(io.StringIO()):
         g = runpy.run_path(os.path.join(here, 'emu_dt.py'))
     uc, S, call, state = g['uc'], g['S'], g['call'], g['state']
+    LW, LH = g['LW'], g['LH']                           # landscape panel, as the touch panel reports
     def raw(lx, ly):
-        x, y = lx / 480, ly / 320
+        x, y = lx / LW, ly / LH
         if mirror: x, y = 1 - x, 1 - y
         r = (int(150 + 1830 * x), int(130 + 1820 * y))
         return (r[1], r[0]) if swap else r
     three = b'Touch the cross' in open(image, 'rb').read()   # older builds: two marks, in the corners
-    marks = [(40, 40), (440, 40), (440, 280)] if three else [(0, 0), (479, 319)]
+    I = 40                                               # TOUCH_INSET
+    marks = [(I, I), (LW - I, I), (LW - I, LH - I)] if three else [(0, 0), (LW - 1, LH - 1)]
     plan = list(marks)
-    if miss and three: plan = [(40, 40), (240, 150), (440, 280)] + plan
+    if miss and three: plan = [(I, I), (LW // 2, LH // 2 - 10), (LW - I, LH - I)] + plan
     if bounce: plan = [q for m in plan for q in (m, ('bounce', m))]
     if short: plan = [('short', (200, 200))] + plan
     if cancel: plan = ['cancel']
@@ -92,8 +98,8 @@ def run(mirror, swap, garbage=True, bounce=False, short=False, miss=False, cance
     uc.hook_del(h1); uc.hook_del(h2)
     if cancel: return 'kept' if bytes(uc.mem_read(S('config'), 64)) == before else 'CHANGED'
     worst = 0
-    for lx in range(10, 480, 46):
-        for ly in range(10, 320, 30):
+    for lx in range(10, LW, 46):
+        for ly in range(10, LH, 30):
             uc.mem_write(w, bytes(uc.mem_read(r, 1)))
             uc.mem_write(S('touch_x'), struct.pack('<i', -999))
             t['pt'], t['reads'] = raw(lx, ly), 5

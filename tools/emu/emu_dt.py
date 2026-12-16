@@ -11,7 +11,17 @@ Usage: emu_dt.py binary.bin binary.elf outdir [script]
 script: comma list of steps: R L C LONG (jog right/left/click/long press),
         CAL (a calibration for 1.5-31 MHz), SWEEP (a sweep finished: a dip at 14.2 MHz),
         STALE (an old range's sweep), FLAG (print dt_sweep_fresh),
-        T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SHOT:name
+        T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SHOT:name,
+        TAP:label (touch the middle of the text "label" on the screen),
+        EXPECT:title (stop with an error unless the screen's title is "title"),
+        EXPECT:#n (the same for the screen number, DT_SCR_* in dt_screens.h),
+        TITLE (print the screen's title)
+
+The panel size is not assumed: it is what the firmware draws first (portrait,
+320 x 480 on the 4" SAA-2N, 240 x 320 on the 3" SAA-2), and touches are
+converted with it. TAP and EXPECT read what the firmware itself built for the
+screen (its display list and the model's title), so a walk written with them
+works on any layout and fails loudly when it ends up on the wrong screen.
 """
 import os, struct, sys
 import elfinfo
@@ -43,7 +53,8 @@ d0, d1, la = S('_data'), S('_edata'), S('_data_loadaddr')
 uc.mem_write(d0, bytes(uc.mem_read(la, d1 - d0)))
 
 state = {'madctl': [], 'touch': None, 'bulks': 0, 'steps': 0}
-fb = Image.new('RGB', (480, 480), (255, 0, 255))
+FB = 640                                          # bigger than any V2 panel
+fb = Image.new('RGB', (FB, FB), (255, 0, 255))
 extent = [0, 0]
 
 def ret(uc, val=None):
@@ -58,7 +69,7 @@ def h_lcd_bulk(uc, addr, size, _):
     for i in range(w * h):
         v = (raw[2 * i] << 8) | raw[2 * i + 1]          # buffer is byte-swapped RGB565
         px, py = x + i % w, y + i // w
-        if 0 <= px < 480 and 0 <= py < 480:
+        if 0 <= px < FB and 0 <= py < FB:
             fb.putpixel((px, py), (((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31))
     extent[0] = max(extent[0], x + w); extent[1] = max(extent[1], y + h)
     state['bulks'] += 1
@@ -86,7 +97,7 @@ def h_ili_bulk(uc, addr, size, _):
     for i in range(w * h):
         v = (raw[2 * i] << 8) | raw[2 * i + 1]
         px, py = x + i % w, y + i // w
-        if 0 <= px < 480 and 0 <= py < 480:
+        if 0 <= px < FB and 0 <= py < FB:
             fb.putpixel((px, py), (((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31))
     state['bulks'] += 1
     ret(uc)
@@ -96,7 +107,7 @@ def h_ili_fill(uc, addr, size, _):
     c = struct.unpack('<I', bytes(uc.mem_read(uc.reg_read(UC_ARM_REG_SP), 4)))[0] & 0xffff
     v = ((c & 0xff) << 8) | (c >> 8)                       # RGB565() colours are byte-swapped
     rgb = (((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31)
-    fb.paste(rgb, (max(x, 0), max(y, 0), min(x + w, 480), min(y + h, 480)))
+    fb.paste(rgb, (max(x, 0), max(y, 0), min(x + w, FB), min(y + h, FB)))
     ret(uc)
 
 hooks = {
@@ -175,7 +186,7 @@ for p in range(ia, ie, 4):
     if f not in (0, 0xffffffff): call(f & ~1)
 
 def shot(name):
-    w, h = extent if extent[0] else (480, 480)
+    w, h = extent if extent[0] else (FB, FB)
     fb.crop((0, 0, w, h)).save(os.path.join(outdir, name + '.png'))
     print(f'{name}: {w}x{h}  madctl={[hex(m) for m in state["madctl"]]}  strips={state["bulks"]}')
 
@@ -186,10 +197,45 @@ def event(btn, typ):
 
 def raw_for(lx, ly):                    # inverse of read_touch, with the build's defaults
     cal = struct.unpack('<4h', uc.mem_read(S('config') + 20, 8))   # config_t.touch_cal
-    px, py = (480 - lx, 320 - ly) if FLIP else (lx, ly)
+    px, py = (LW - lx, LH - ly) if FLIP else (lx, ly)     # dt_host.cpp: px = LCD_WIDTH - px
     return int(px * cal[2] / 16 + cal[0]), int(py * cal[3] / 16 + cal[1])
 
+def cstr(a, limit=80):
+    b = bytes(uc.mem_read(a, limit)) if a else b''
+    return b.split(b'\0')[0].decode('latin-1')
+
+def labels():
+    """(text, x, y, w, h) of every text on the screen last built, from DipStick's display list."""
+    if 'prims' not in syms: sys.exit('TAP: no display list (prims) in this firmware')
+    base = struct.unpack('<I', uc.mem_read(S('prims'), 4))[0]
+    n = struct.unpack('<i', uc.mem_read(S('n_prims'), 4))[0]
+    size, ts = layout.size('dt_prim_t'), layout.offset('dt_prim_t', 'u.t.s')
+    X = [layout.offset('dt_prim_t', k) for k in 'xywh']
+    out = []
+    for i in range(n):
+        a = base + i * size
+        if uc.mem_read(a + layout.offset('dt_prim_t', 'type'), 1)[0] != 1: continue      # P_TEXT
+        x, y, w, h = (struct.unpack('<h', uc.mem_read(a + o, 2))[0] for o in X)
+        out.append((cstr(struct.unpack('<I', uc.mem_read(a + ts, 4))[0]), x, y, w, h))
+    return out
+
+def title():
+    return cstr(struct.unpack('<I', uc.mem_read(S('M') + layout.offset('dt_model_t', 'title'), 4))[0])
+
+def touch_portrait(x, y):
+    # portrait -> landscape, as dt_touch_to_portrait inverts it
+    alt = state['madctl'] and state['madctl'][-1] & 0x40   # MX: DipStick's alternative portrait
+    x, y = (LW - 1 - y, x) if alt else (y, LH - 1 - x)
+    state['touch'] = raw_for(x, y)                         # landscape coordinates, as the panel reports
+    call(S('dt_host_push_event(UIHW::UIEvent)'), 1 | (1 << 8))
+    call('dt_host_input')
+
 call('dt_ui_start')
+call('dt_ui_draw', 0)        # the main loop draws the first screen with the first sweep
+if not extent[0]: sys.exit('the firmware drew nothing after dt_ui_start')
+PW, PH = extent              # portrait panel, as drawn
+LW, LH = PH, PW              # landscape, as the touch panel reports
+print(f'panel {PW}x{PH}')
 for step in script.split(','):
     if step.startswith('SHOT:'): shot(step[5:])
     elif step == 'CAL':                                    # a saved HF ALL calibration (1.5-31 MHz, 201 points) in use
@@ -220,13 +266,24 @@ for step in script.split(','):
         call('dt_ui_draw', 1)
     elif step == 'STALE': call('dt_ui_draw', 1)            # a 'sweep' left over from the previous range
     elif step == 'FLAG': print('dt_sweep_fresh =', uc.mem_read(S('dt_sweep_fresh'), 1)[0] if 'dt_sweep_fresh' in syms else 'none')
-    elif step.startswith(('T:', 'P:')):
-        k, x, y = step.split(':')
-        x, y = int(x), int(y)
-        if k == 'P':                                       # portrait -> landscape, as dt_touch_to_portrait inverts it
-            alt = state['madctl'] and state['madctl'][-1] & 0x40   # MX: DipStick's alternative portrait
-            x, y = (479 - y, x) if alt else (y, 319 - x)
-        state['touch'] = raw_for(x, y)                     # landscape coordinates, as the panel reports
+    elif step.startswith('TAP:'):
+        want = step[4:]
+        hits = [l for l in labels() if l[0] == want]
+        if not hits:
+            sys.exit(f'TAP:{want}: not on the screen ({title()!r}); texts: ' + ', '.join(repr(l[0]) for l in labels()))
+        _, x, y, w, h = hits[0]
+        touch_portrait(x + w // 2, y + h // 2)
+    elif step.startswith('EXPECT:'):
+        scr = uc.mem_read(S('M') + layout.offset('dt_model_t', 'screen'), 1)[0]
+        want = step[7:]
+        if (str(scr) != want[1:]) if want.startswith('#') else (title() != want):
+            sys.exit(f'{step}: the screen is {title()!r} (#{scr})')
+    elif step == 'TITLE': print('title =', repr(title()))
+    elif step.startswith('P:'):
+        _, x, y = step.split(':'); touch_portrait(int(x), int(y))
+    elif step.startswith('T:'):
+        _, x, y = step.split(':')
+        state['touch'] = raw_for(int(x), int(y))           # landscape coordinates, as the panel reports
         call(S('dt_host_push_event(UIHW::UIEvent)'), 1 | (1 << 8))
         call('dt_host_input')
     else:

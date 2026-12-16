@@ -57,8 +57,8 @@ or what failed (exit status 1). Run it before flashing a new build:
 emu/bin/python tools/emu/check.py binary.bin binary.elf
 ```
 
-It takes under a minute. For the SAA-2N it walks a fixed tour of the screens
-and compares each, pixel for pixel, with the fingerprints in
+It takes under a minute. For the SAA-2N it walks a fixed tour of the screens,
+checking at every step that it reached the screen it meant to, and compares each, pixel for pixel, with the fingerprints in
 `tools/emu/golden-saa2n.txt`; it also checks start-up keys, the bootloader,
 touch calibration and, from DT-1.17, that a band change never shows the old
 band's sweep. For a Plus4 image it runs `emu_plus4.py` and compares with
@@ -79,11 +79,16 @@ scripted jog presses and taps. Only hardware-facing functions are replaced
 (the LCD strip writes are captured into a framebuffer). It saves PNGs:
 
 ```
-emu/bin/python tools/emu/emu_dt.py binary.bin binary.elf out "SHOT:menu,C,SHOT:bands,P:150:463,SHOT:back"
+emu/bin/python tools/emu/emu_dt.py binary.bin binary.elf out "SHOT:menu,TAP:Settings,EXPECT:SETTINGS,SHOT:settings"
 ```
 
-Steps: `R` / `L` jog, `C` press, `LONG` hold in, `P:x:y` tap at portrait
-pixel x,y, `T:x:y` tap at landscape x,y, `SHOT:name` save `out/name.png`.
+Steps: `R` / `L` jog, `C` press, `LONG` hold in, `SHOT:name` save
+`out/name.png`. `TAP:label` taps the middle of a text where the firmware drew
+it (read from DipStick's display list), so it works whatever the panel size.
+`EXPECT:title` stops with an error unless the screen's title is `title`, and
+`EXPECT:#n` does the same for the screen number (`DT_SCR_*` in
+`dt_screens.h`); `TITLE` prints the title. `P:x:y` and `T:x:y` tap at a
+portrait or landscape pixel.
 For measurements: `CAL` puts a saved HF ALL calibration (1.5 to 31 MHz) in
 place, checked by the firmware's own `get_properties()`; `SWEEP` fills in a
 sweep of an antenna dipping at 14.2 MHz over whatever range DipStick last set,
@@ -92,7 +97,7 @@ marking it, as a sweep left over from the previous range would; `FLAG`
 prints `dt_sweep_fresh`. For example, Antenna Check on 20 m:
 
 ```
-emu/bin/python tools/emu/emu_dt.py binary.bin binary.elf out "CAL,P:160:40,C,R,R,R,R,R,C,SWEEP,SHOT:20m"
+emu/bin/python tools/emu/emu_dt.py binary.bin binary.elf out "CAL,TAP:Antenna Check,C,R,R,R,R,R,C,SWEEP,SHOT:20m"
 ```
 
  It stops with an error if the code faults or
@@ -133,6 +138,10 @@ Steps: `R` `L` `C` `LONG` jog, `WAIT:ms` let simulated time pass,
 `DUT:ant|open` what is on PORT 1, `REBOOT`, `SHOT:name`.
 
 **Porting to another screen or board?** These scripts are a quick way to see
-your screens without hardware: `emu_dt.py` crops its pictures to the panel
-size the firmware sets, so a 240 x 320 build shows clipped bars or a graph
-below the screen straight away.
+your screens without hardware. Nothing in them assumes the 4" panel: the
+panel size is what the firmware draws first, the touch calibration's crosses
+and simulated panel follow it, and the walk in `check.py` taps texts by name.
+On another panel size, run `check.py binary.bin binary.elf --no-screens` (the
+reference pictures are the 4" ones) and look at the pictures it names: a
+layout that clips or overlaps shows straight away. It has been run on a
+240 x 320 build of the 3" SAA-2.

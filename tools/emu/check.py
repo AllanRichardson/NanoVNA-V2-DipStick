@@ -30,15 +30,19 @@ import elfinfo
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
-# The SAA-2N walk: taps are portrait pixels (P:x:y). CAL puts a saved HF ALL
+# The SAA-2N walk. TAP touches a text where the firmware drew it, so the walk
+# works on any panel size; EXPECT stops it as soon as it is on the wrong screen
+# (#3 = the calibration step, which has no title). CAL puts a saved HF ALL
 # calibration in place, SWEEP a sweep of an antenna dipping at 14.2 MHz.
 SAA2N_SCRIPT = ','.join([
-    'SHOT:menu',
-    'P:160:327', 'SHOT:settings', 'P:160:306', 'SHOT:about', 'LONG', 'LONG',
-    'P:160:291', 'SHOT:advanced', 'LONG',
-    'P:160:255', 'SHOT:calibrate', 'C', 'SHOT:cal_step1', 'LONG', 'LONG',
-    'CAL', 'P:160:40', 'SHOT:bands', 'C', 'SHOT:hf_bands',
-    'R', 'R', 'R', 'R', 'R', 'C', 'FLAG', 'SHOT:band_picked',
+    'EXPECT:MAIN MENU', 'SHOT:menu',
+    'TAP:Settings', 'EXPECT:SETTINGS', 'SHOT:settings',
+    'TAP:About', 'EXPECT:ABOUT', 'SHOT:about', 'LONG', 'LONG', 'EXPECT:MAIN MENU',
+    'TAP:Advanced', 'EXPECT:ADVANCED', 'SHOT:advanced', 'LONG', 'EXPECT:MAIN MENU',
+    'TAP:Calibrate', 'EXPECT:CALIBRATE', 'SHOT:calibrate', 'C', 'EXPECT:#3', 'SHOT:cal_step1',
+    'LONG', 'LONG', 'EXPECT:MAIN MENU',
+    'CAL', 'TAP:Antenna Check', 'EXPECT:BANDS', 'SHOT:bands', 'C', 'EXPECT:HF', 'SHOT:hf_bands',
+    'R', 'R', 'R', 'R', 'R', 'C', 'EXPECT:ANTENNA CHECK', 'FLAG', 'SHOT:band_picked',
     'STALE', 'SHOT:leftover_sweep', 'FLAG', 'SWEEP', 'SHOT:fresh_sweep',
 ])
 PLUS4_SCRIPT = ('WAIT:300,SHOT:menu,C,WAIT:200,SHOT:calibrate,C,WAIT:200,SHOT:cal_step1,'
@@ -121,7 +125,9 @@ def main():
         result('bootloader', code == 0 and ok, '' if ok else o.strip()[-300:])
 
         code, o = run('emu_dt.py', img, elf, out, SAA2N_SCRIPT)
-        result('screen walk', code == 0 and o.rstrip().endswith('ok'), '' if code == 0 else o.strip()[-300:])
+        m = re.search(r'^panel (\d+x\d+)', o, re.M)
+        ok = code == 0 and o.rstrip().endswith('ok')
+        result('screen walk', ok, (f'panel {m.group(1)}' if m else '') if ok else o.strip()[-300:])
         if code == 0:
             if 'dt_sweep_fresh' in syms:
                 flags = re.findall(r'dt_sweep_fresh = (\d)', o)
