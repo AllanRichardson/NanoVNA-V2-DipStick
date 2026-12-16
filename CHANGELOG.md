@@ -4,6 +4,15 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
+## Unreleased
+
+- **3.2 KB more room in flash.** About's "Community built" line is drawn in
+  the regular small font, the change DipStick made for the H4 in DT-2.0
+  (from our note on #225). Nothing else used the bold small font, so it
+  drops out of the image: 167,736 bytes instead of 171,000. This is a
+  one-line change to `dt/dt_screens.c`, marked in the file, the only place
+  `dt/` differs from DipStick's copy.
+
 ## V2-0.8
 
 Brings the port up to DipStick DT-1.17. The files in `dt/` are again exact
