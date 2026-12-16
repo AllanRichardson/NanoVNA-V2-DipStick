@@ -16,7 +16,7 @@ support. Everything this port builds on is listed under [Credits](#credits).
 > [here](../../issues) instead. If DipStick is useful to you, thank its author
 > through the links on its About screen.
 
-**Current version: V2-0.7**, based on DipStick **DT-1.16**.
+**Current version: V2-0.8**, based on DipStick **DT-1.17**.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 | Main menu | Bands | Calibrate | Calibration wizard |
@@ -29,7 +29,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 The screenshots above come from this firmware running in the emulator
 (`tools/emu/emu_dt.py`). A main menu captured from a real SAA-2N over USB
-is [here](doc/img/real-unit-main-menu.png) (V2-0.7), and so is
+is [here](doc/img/real-unit-main-menu.png) (V2-0.8), and so is
 [Cable Check on a 10 ft RG-58 cable](doc/img/real-unit-cable-check.png), far end
 open: it reads 9.97 ft. The measurement screens
 (Antenna Check, charts, Tune Mode) look exactly as they do in
@@ -45,7 +45,7 @@ open: it reads 9.97 ft. The measurement screens
 
 ## What you get
 
-Everything in DipStick DT-1.16 that the V2_2's hardware can do:
+Everything in DipStick DT-1.17 that the V2_2's hardware can do:
 
 - **Calibration wizard**: OPEN, SHORT, LOAD on PORT 1, with a check that
   catches the wrong part. Saved by range: **HF all bands** (1.5–31 MHz),
@@ -56,7 +56,7 @@ Everything in DipStick DT-1.16 that the V2_2's hardware can do:
   SSB, AM, FM) puts the target in the middle of that part of the band plan, or
   tap TARGET to type an exact frequency.
 - **Band presets** from 160 m to 23 cm, LoRa 433/868/915, Airband, MURS,
-  Marine, GMRS/FRS and CB, with band edges and MODE targets for your ITU
+  Marine, GMRS/FRS, CB and ADS-B (978 and 1090 MHz), with band edges and MODE targets for your ITU
   region (Settings > ITU region; Region 2, the Americas, by default).
 - **Multi-band scan, Tune Mode, SWR Chart, Cable Check, Saved Results**, help
   pages, themes, 75 Ω reference.
@@ -143,7 +143,7 @@ the PC emulator that renders every screen from the real firmware image:
 
 | File | What it does |
 |---|---|
-| `dt/dt_ui.c`, `dt/dt_analyzer.c` | DipStick's interface and analysis, from DT-1.16; V2 changes marked `DT_V2` |
+| `dt/dt_ui.c`, `dt/dt_analyzer.c` | DipStick's interface and analysis, from DT-1.17; V2 changes marked `DT_V2` |
 | `dt/dt_screens.c`, `dt/dt_gfx.c`, `dt/dt_fonts.c`, `dt/dt_qr.c` | DipStick's screen drawing, renderer, fonts and QR codes, unchanged |
 | `dt/dt_host.h` | What DipStick's C code sees of the V2 firmware |
 | `dt/dt_core.c` | Builds `dt_ui.c` and `dt_analyzer.c` as one unit, plus the input bridge |
