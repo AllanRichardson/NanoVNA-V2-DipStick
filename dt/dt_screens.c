@@ -652,17 +652,26 @@ static void build_cal_step(const dt_model_t *m) {
   char b[80], step[16];   // longest line: "Step 2 needs the SHORT. Check the part on PORT 1 and measure again." (68 with the NUL)
   port_arrow();
   char *p = cat(step, "STEP "); p = dt_fmt_uint(p, m->cal_step + 1); cat(p, " OF 3");
-  cal_header(m, 92, dt_strdup(step));
+  // Short-panel (3" SAA-2, DT_H < 400) layout: compress the top block and row
+  // pitch so the three step rows and the info line land above the soft-key bar
+  // (DT_KEYS_Y = 444*DT_H/480 = 296 on a 320-tall panel).
+  int hdr_y   = DT_H < 400 ? 86  : 92;
+  int title_y = DT_H < 400 ? 108 : 126;
+  int wrap_y  = DT_H < 400 ? 132 : 168;
+  int rows_y  = DT_H < 400 ? 170 : 224;
+  int rh      = DT_H < 400 ? 26  : 38;
+  int gap     = DT_H < 400 ? 6 : 18;
+  int line_h  = DT_H < 400 ? 14  : 18;
+  cal_header(m, hdr_y, dt_strdup(step));
   p = cat(b, "Attach the "); cat(p, cal_part[m->cal_step]);
-  dt_text(18, 126, &dt_font_title, T->strong, DT_LEFT, dt_strdup(b));
+  dt_text(18, title_y, &dt_font_title, T->strong, DT_LEFT, dt_strdup(b));
   if (m->cal_step == 0)
-    wrap(18, 168, DT_W - 36, &dt_font_body, T->para,
-         DT_PORT1_HINT, 18);
+    wrap(18, wrap_y, DT_W - 36, &dt_font_body, T->para, DT_PORT1_HINT, line_h);
   else {
     p = cat(b, "Swap in the "); p = cat(p, cal_part[m->cal_step]); cat(p, " on PORT 1, then press MEASURE.");
-    wrap(18, 168, DT_W - 36, &dt_font_body, T->para, dt_strdup(b), 18);
+    wrap(18, wrap_y, DT_W - 36, &dt_font_body, T->para, dt_strdup(b), line_h);
   }
-  int y = 224, rh = 38;
+  int y = rows_y;
   for (int i = 0; i < 3; i++, y += rh) {
     char n[2] = {(char)('1' + i), 0};
     bool cur = (i == m->cal_step), done = (m->cal_done_mask >> i) & 1;
@@ -683,38 +692,45 @@ static void build_cal_step(const dt_model_t *m) {
     } else if (i == 2)
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->muted, DT_RIGHT, "50 " OHM);
   }
-  y += 18;
+  y += gap;
   if (m->cal_warn) {
-    int bh = 86;
+    int bh = DT_H < 400 ? 30 : 86;
     dt_frame(14, y, DT_W - 28, bh, 2, T->warn);
-    int16_t t[6] = {36, (int16_t)(y + 14), 48, (int16_t)(y + 36), 24, (int16_t)(y + 36)};
-    dt_poly(t, 3, T->warn);
-    dt_rect(35, y + 21, 2, 8, T->bg);
-    dt_rect(35, y + 31, 2, 2, T->bg);
-    const char *msg = NULL;
+    if (DT_H >= 400) {
+      int16_t t[6] = {36, (int16_t)(y + 14), 48, (int16_t)(y + 36), 24, (int16_t)(y + 36)};
+      dt_poly(t, 3, T->warn);
+      dt_rect(35, y + 21, 2, 8, T->bg);
+      dt_rect(35, y + 31, 2, 2, T->bg);
+    }
     int warn = m->cal_warn;
     if (warn == 4) {
       bool alike = m->cal_step == 2;                 // found at the LOAD step: which of the two was wrong is not known
-      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, alike ? "OPEN and LOAD match" : "OPEN read like a LOAD");
-      msg = alike ? "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN."
-                  : "Put the OPEN back on PORT 1 and press REDO OPEN.";
+      dt_text(60, y + (DT_H < 400 ? 9 : 12), &dt_font_big, T->warn, DT_LEFT,
+              alike ? "OPEN and LOAD match" : "OPEN read like a LOAD");
+      if (DT_H >= 400)
+        wrap(60, y + 40, DT_W - 88, &dt_font_body, T->para,
+             alike ? "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN."
+                   : "Put the OPEN back on PORT 1 and press REDO OPEN.", 18);
     } else if (warn == 5) {                          // the OPEN and SHORT steps measured the same part
-      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, "OPEN and SHORT match");
-      msg = "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.";   // two lines: three ran over the frame
+      dt_text(60, y + (DT_H < 400 ? 9 : 12), &dt_font_big, T->warn, DT_LEFT, "OPEN and SHORT match");
+      if (DT_H >= 400)
+        wrap(60, y + 40, DT_W - 88, &dt_font_body, T->para,
+             "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.", 18);
     } else {
       p = cat(b, "That reads like ");
       p = cat(p, warn == 1 ? "an OPEN" : warn == 2 ? "a SHORT" : "a LOAD");
-      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, dt_strdup(b));
+      dt_text(60, y + (DT_H < 400 ? 9 : 12), &dt_font_big, T->warn, DT_LEFT, dt_strdup(b));
       p = cat(b, "Step "); p = dt_fmt_uint(p, m->cal_step + 1); p = cat(p, " needs the ");
       p = cat(p, cal_part[m->cal_step]); cat(p, ". Check the part on PORT 1 and measure again.");
+      if (DT_H >= 400)
+        wrap(60, y + 40, DT_W - 88, &dt_font_body, T->para, dt_strdup(b), 18);
     }
-    wrap(60, y + 40, DT_W - 88, &dt_font_body, T->para, msg ? msg : dt_strdup(b), 17);
   } else {
     dt_frame(18, y + 2, 20, 20, 2, T->muted);
     dt_rect(27, y + 6, 2, 2, T->muted);
     dt_rect(27, y + 10, 2, 8, T->muted);
     wrap(50, y, DT_W - 68, &dt_font_body, T->muted,
-         "The parts are usually stamped O, S and L. A wrong part is caught at the next step.", 18);
+         "The parts are usually stamped O, S and L. A wrong part is caught at the next step.", line_h);
   }
   soft_keys(m);
 }
@@ -734,11 +750,11 @@ static void build_cal_done(const dt_model_t *m) {
     soft_keys(m);
     return;
   }
-  dt_frame(18, 40, 48, 48, 3, T->good);
-  check_mark(28, 52, 28, 5, T->good);
-  dt_text(80, 40, &dt_font_title, T->strong, DT_LEFT, "Calibrated");
-  dt_text(80, 76, &dt_font_small, T->muted, DT_LEFT, "PORT 1 " MDOT " open, short, load");
-  int y = 112, rh = 32;
+  dt_frame(18, DT_H < 400 ? 30 : 40, 48, 48, 3, T->good);
+  check_mark(28, DT_H < 400 ? 42 : 52, 28, 5, T->good);
+  dt_text(80, DT_H < 400 ? 30 : 40, &dt_font_title, T->strong, DT_LEFT, "Calibrated");
+  dt_text(80, DT_H < 400 ? 62 : 76, &dt_font_small, T->muted, DT_LEFT, "PORT 1 " MDOT " open, short, load");
+  int y = DT_H < 400 ? 92 : 112, rh = DT_H < 400 ? 24 : 32;
   dt_hline(0, y - 1, DT_W, 1, T->border);
   p = dt_fmt_freq(b, m->cal_lo); p = cat(p, " " NDASH " "); dt_fmt_freq(p, m->cal_hi);
   row(y, rh, "RANGE", dt_strdup(b), T->text); y += rh;
@@ -749,9 +765,9 @@ static void build_cal_done(const dt_model_t *m) {
   dt_text(DT_W - 14, y + (rh - dt_font_body.height) / 2, &dt_font_body, T->accent_text, DT_RIGHT, m->cal_name);
   y += rh;
   row(y, rh, "READY BANDS", m->cal_bands, T->text); y += rh;
-  y += 14;
+  y += DT_H < 400 ? 8 : 14;
   // Five to a row; a long name ("GMRS/FRS") gets a wider box, and the row wraps when it is full
-  int cw = 56, ch = 26, gap = 4, cx = 18, cy = y;
+  int cw = 56, ch = DT_H < 400 ? 20 : 26, gap = 4, cx = 18, cy = y;
   for (int i = 0; i < m->cal_band_n; i++) {
     int w = dt_text_width(&dt_font_body, m->cal_band_list[i]) + 12;
     if (w < cw) w = cw;
@@ -760,9 +776,10 @@ static void build_cal_done(const dt_model_t *m) {
     dt_text(cx + w / 2, cy + (ch - dt_font_body.height) / 2, &dt_font_body, T->good, DT_CENTER, m->cal_band_list[i]);
     cx += w + gap;
   }
-  y = cy + (m->cal_band_n ? ch + gap : 0) + 12;
+  y = cy + (m->cal_band_n ? ch + gap : 0) + (DT_H < 400 ? 8 : 12);
   wrap(18, y, DT_W - 36, &dt_font_body, T->para,
-       "Every band preset in this range now uses this calibration. Redo it only if you change cables or adapters.", 18);
+       "Every band preset in this range now uses this calibration. Redo it only if you change cables or adapters.",
+       DT_H < 400 ? 14 : 18);
   soft_keys(m);
 }
 
@@ -777,34 +794,46 @@ static void qr_block(int x, int y, const dt_qr_t *q, int scale, const char *labe
 
 static void build_about(const dt_model_t *m) {
   status_bar(m);
-  dt_rect(18, 44, 60, 60, T->accent);
-  dt_text(48, 60, &dt_font_big, T->on_accent, DT_CENTER, "DT");
-  dt_text(92, 42, &dt_font_title, T->strong, DT_LEFT, "DipStick");
+  // Short-panel (3" SAA-2, DT_H < 400) layout: compress the header and shrink
+  // the QR codes so everything lands above the soft-key bar (DT_KEYS_Y = 296).
+  int logo_y    = DT_H < 400 ? 28  : 44;
+  int logo_sz   = DT_H < 400 ? 40  : 60;
+  int title_y   = DT_H < 400 ? 26  : 42;
+  int credit_y  = DT_H < 400 ? 46  : 72;
+  int ver_y     = DT_H < 400 ? 60  : 94;
+  int hline_y   = DT_H < 400 ? 72  : 120;
+  int gpl_lh    = DT_H < 400 ? 16  : 18;
+  int cred_lh   = DT_H < 400 ? 14  : 15;
+  int thanks_dy = DT_H < 400 ? 18  : 22;
+  int qr_scale  = DT_H < 400 ? 2   : 4;
+  dt_rect(18, logo_y, logo_sz, logo_sz, T->accent);
+  dt_text(18 + logo_sz / 2, logo_y + (logo_sz - dt_font_big.height) / 2, &dt_font_big, T->on_accent, DT_CENTER, "DT");
+  dt_text(92, title_y, &dt_font_title, T->strong, DT_LEFT, "DipStick");
   // PORT CHANGE, not in DipStick's own copy: the regular small font, as DipStick did for the H4 in 9fe3429.
   // Nothing else draws the bold one, so this gives back about 3.2 KB. Drop this note when DipStick does it for DT_V2.
-  dt_text(92, 73, &dt_font_small, T->accent_text, DT_LEFT, "Community built");    // for everyone who tests, reports and sends code
-  dt_text(92, 87, &dt_font_body, T->text, DT_LEFT, "by Dude Tested and Friends");
-  dt_text(92, 104, &dt_font_small, T->muted, DT_LEFT, m->version ? m->version : "");
-  int y = 120;
+  dt_text(92, credit_y, &dt_font_small, T->accent_text, DT_LEFT, "Community built");    // for everyone who tests, reports and sends code
+  dt_text(92, credit_y + cred_lh, &dt_font_body, T->text, DT_LEFT, "by Dude Tested and Friends");
+  dt_text(92, ver_y, &dt_font_small, T->muted, DT_LEFT, m->version ? m->version : "");
+  int y = hline_y;
   dt_hline(0, y, DT_W, 1, T->border);
   y += 10;
   y += wrap(18, y, DT_W - 36, &dt_font_body, T->para,
 #if defined(DT_F1)
-            "Free and open source (GPL). Experimental build for the original NanoVNA-F, using its maker's published drivers (BH5HNU); DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
+            "Free and open source (GPL). Experimental build for the original NanoVNA-F, using its maker's published drivers (BH5HNU); DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", gpl_lh) + 8;
 #elif defined(DT_FV3)
-            "Free and open source (GPL). Experimental build of the NanoVNA-F V2 port for the NanoVNA-F V3; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
+            "Free and open source (GPL). Experimental build of the NanoVNA-F V2 port for the NanoVNA-F V3; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", gpl_lh) + 8;
 #elif defined(DT_FV2)
-            "Free and open source (GPL). This port is its own firmware for the NanoVNA-F V2; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
+            "Free and open source (GPL). This port is its own firmware for the NanoVNA-F V2; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", gpl_lh) + 8;
 #elif defined(DT_V2)
-            "Free and open source (GPL). This port runs on the NanoVNA V2 firmware (nanovna-v2); DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
+            "Free and open source (GPL). This port runs on the NanoVNA V2 firmware (nanovna-v2); DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", gpl_lh) + 8;
 #else
-            "Free and open source (GPL). Built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
+            "Free and open source (GPL). Built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", gpl_lh) + 8;
 #endif
   y += wrap(18, y, DT_W - 36, &dt_font_small, T->muted,
-            "Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", 15) + 10;
+            "Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", cred_lh) + 10;
   dt_text(DT_W / 2, y, &dt_font_body, T->strong, DT_CENTER, "Enjoying DipStick? Scan to say thanks:");
-  y += 22;
-  const int scale = 4, side = (dt_qr_coffee.n + 4) * scale, gap = (DT_W - 2 * side) / 3;
+  y += thanks_dy;
+  const int scale = qr_scale, side = (dt_qr_coffee.n + 4) * scale, gap = (DT_W - 2 * side) / 3;
   qr_block(gap, y, &dt_qr_coffee, scale, "Buy me a coffee");
   qr_block(DT_W - gap - side, y, &dt_qr_youtube, scale, "YouTube: Dude Tested");
   if (m->stamp) {                              // easter egg: 5 taps on this screen
