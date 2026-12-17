@@ -9,8 +9,9 @@ For the SAA-2N (V2_2) image:
     compared pixel for pixel with the fingerprints in golden-saa2n.txt;
   - sweeps (DT-1.17 and later): after a band change no sweep counts as
     fresh, a leftover sweep shows nothing, a fresh one is analysed;
-  - start-up keys (emu_boot.py), the V2 bootloader (emu_bootloader.py) and
-    touch calibration (emu_touchcal.py).
+  - start-up keys (emu_boot.py), the V2 bootloader (emu_bootloader.py, only
+    where the repository keeps bootloader/binary.bin) and touch calibration
+    (emu_touchcal.py).
 For the Plus4 image: start-up keys, touch calibration, and a calibration and
 Antenna Check through the real main loop with a stand-in for NanoRFE's
 measurement code (emu_plus4.py), compared with golden-plus4.txt.
@@ -112,17 +113,23 @@ def main():
     code, o = run('emu_touchcal.py', img, elf)
     result('touch calibration', code == 0, '' if code == 0 else o.strip()[-300:])
 
-    if plus4:
+    if plus4 and not os.path.exists(os.path.join(HERE, 'emu_plus4.py')):
+        result('Plus4 main loop', False, 'emu_plus4.py is not in this copy of the emulator')
+    elif plus4:
         code, o = run('emu_plus4.py', img, elf, out, PLUS4_SCRIPT)
         m = re.search(r'returned early: (\d+)', o)
         result('Plus4 main loop', code == 0 and o.rstrip().endswith('ok') and m and m.group(1) == '0',
                '' if m and m.group(1) == '0' else o.strip()[-300:])
         if screens: compare('golden-plus4.txt', fingerprints(out), update, out)
     else:
+        # The stock bootloader's image is only in a repository that keeps one
         boot = os.path.join(ROOT, 'bootloader', 'binary.bin')
-        code, o = run('emu_bootloader.py', boot, img)
-        ok = ('magic=no  left=up   -> JUMPED' in o and o.count('stayed in BOOTLOADER') == 3)
-        result('bootloader', code == 0 and ok, '' if ok else o.strip()[-300:])
+        if os.path.exists(boot) and os.path.exists(os.path.join(HERE, 'emu_bootloader.py')):
+            code, o = run('emu_bootloader.py', boot, img)
+            ok = ('magic=no  left=up   -> JUMPED' in o and o.count('stayed in BOOTLOADER') == 3)
+            result('bootloader', code == 0 and ok, '' if ok else o.strip()[-300:])
+        else:
+            print('skip bootloader: no bootloader/binary.bin here', flush=True)
 
         code, o = run('emu_dt.py', img, elf, out, SAA2N_SCRIPT)
         m = re.search(r'^panel (\d+x\d+)', o, re.M)

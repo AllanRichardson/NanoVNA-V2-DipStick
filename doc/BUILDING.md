@@ -41,7 +41,7 @@ Gotchas found on the way:
 on a PC. Set it up once:
 
 ```
-python3 -m venv emu && emu/bin/pip install unicorn pillow pyelftools
+python3 -m venv emu && emu/bin/pip install -r tools/emu/requirements.txt
 ```
 
 It also needs `arm-none-eabi-nm` (from the ARM toolchain) on the PATH. The
