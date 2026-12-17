@@ -35,6 +35,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 # works on any panel size; EXPECT stops it as soon as it is on the wrong screen
 # (#3 = the calibration step, which has no title). CAL puts a saved HF ALL
 # calibration in place, SWEEP a sweep of an antenna dipping at 14.2 MHz.
+# FRESH marks the previous range's sweep as finished just before the band
+# change, so the change itself has to clear the flag (otherwise it reads 0
+# whether or not the firmware guards against a leftover sweep).
 SAA2N_SCRIPT = ','.join([
     'EXPECT:MAIN MENU', 'SHOT:menu',
     'TAP:Settings', 'EXPECT:SETTINGS', 'SHOT:settings',
@@ -43,7 +46,7 @@ SAA2N_SCRIPT = ','.join([
     'TAP:Calibrate', 'EXPECT:CALIBRATE', 'SHOT:calibrate', 'C', 'EXPECT:#3', 'SHOT:cal_step1',
     'LONG', 'LONG', 'EXPECT:MAIN MENU',
     'CAL', 'TAP:Antenna Check', 'EXPECT:BANDS', 'SHOT:bands', 'C', 'EXPECT:HF', 'SHOT:hf_bands',
-    'R', 'R', 'R', 'R', 'R', 'C', 'EXPECT:ANTENNA CHECK', 'FLAG', 'SHOT:band_picked',
+    'R', 'R', 'R', 'R', 'R', 'FRESH', 'C', 'EXPECT:ANTENNA CHECK', 'FLAG', 'SHOT:band_picked',
     'STALE', 'SHOT:leftover_sweep', 'FLAG', 'SWEEP', 'SHOT:fresh_sweep',
 ])
 PLUS4_SCRIPT = ('WAIT:300,SHOT:menu,C,WAIT:200,SHOT:calibrate,C,WAIT:200,SHOT:cal_step1,'

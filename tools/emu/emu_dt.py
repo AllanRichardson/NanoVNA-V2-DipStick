@@ -11,6 +11,7 @@ Usage: emu_dt.py binary.bin binary.elf outdir [script]
 script: comma list of steps: R L C LONG (jog right/left/click/long press),
         CAL (a calibration for 1.5-31 MHz), SWEEP (a sweep finished: a dip at 14.2 MHz),
         STALE (an old range's sweep), FLAG (print dt_sweep_fresh),
+        FRESH (set dt_sweep_fresh, as a finished sweep does, without drawing),
         T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SHOT:name,
         TAP:label (touch the middle of the text "label" on the screen),
         EXPECT:title (stop with an error unless the screen's title is "title"),
@@ -264,6 +265,8 @@ for step in script.split(','):
             uc.mem_write(m + 8 * i, struct.pack('<ff', g.real, g.imag))
         if 'dt_sweep_fresh' in syms: uc.mem_write(S('dt_sweep_fresh'), b'\x01')   # DT-1.17 and later
         call('dt_ui_draw', 1)
+    elif step == 'FRESH':                                  # the current range's sweep finished, nothing drawn
+        if 'dt_sweep_fresh' in syms: uc.mem_write(S('dt_sweep_fresh'), b'\x01')
     elif step == 'STALE': call('dt_ui_draw', 1)            # a 'sweep' left over from the previous range
     elif step == 'FLAG': print('dt_sweep_fresh =', uc.mem_read(S('dt_sweep_fresh'), 1)[0] if 'dt_sweep_fresh' in syms else 'none')
     elif step.startswith('TAP:'):
