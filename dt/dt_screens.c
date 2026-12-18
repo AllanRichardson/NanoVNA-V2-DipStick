@@ -396,7 +396,7 @@ static void build_check(const dt_model_t *m) {
     dt_text(DT_W - 14, y + 26 * h / 100, &dt_font_big, tc, DT_RIGHT, tag);
     dt_text(DT_W - 14, y + 56 * h / 100, &dt_font_small, T->muted, DT_RIGHT, m->ref_label ? m->ref_label :
             ts <= 1.5f ? "under 1.5 : 1" : ts <= 2.0f ? "under 2 : 1" : "over 2 : 1");
-    if (m->stars && !(m->flags & DTM_FLAT)) stars(DT_W - 14, y + 68 * h / 100, DT_HERO_STAR_FONT, m->stars);
+    if (m->stars && !(m->flags & DTM_FLAT)) rating(DT_W - 14, y + 68 * h / 100, 14, m->stars);
   }
   y += h;
   // Detail rows
